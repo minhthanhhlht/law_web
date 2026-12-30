@@ -1,0 +1,24 @@
+import { apiRequest } from './client';
+import type { AuthResponse, AuthUser } from '../types/auth';
+
+export function loginApi(payload: { email: string; password: string }): Promise<AuthResponse> {
+  return apiRequest<AuthResponse>('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function registerApi(payload: {
+  email: string;
+  password: string;
+  name: string;
+}): Promise<AuthResponse> {
+  return apiRequest<AuthResponse>('/api/auth/register', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchMeApi(): Promise<{ user: AuthUser }> {
+  return apiRequest<{ user: AuthUser }>('/api/auth/me');
+}

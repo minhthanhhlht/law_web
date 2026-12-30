@@ -1,0 +1,73 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { optionalAuth } from '../middlewares/auth.js';
+import {
+  getChatConversation,
+  listChatConversations,
+  streamLegalChat,
+} from '../services/aiChatService.js';
+import { stopStreamById } from '../services/aiReviewService.js';
+
+const router = Router();
+
+const chatStreamSchema = z.object({
+  prompt: z.string().min(1),
+  conversation_id: z.string().uuid().optional().nullable(),
+  anonymous_id: z.string().uuid().optional().nullable(),
+  answer_mode: z.enum(['fast', 'auto', 'detailed']).optional().default('auto'),
+  quality: z.enum(['basic', 'advanced']).optional().default('basic'),
+  focus_laws: z.array(z.string()).optional().default([]),
+  recent_law: z.boolean().optional().default(false),
+});
+
+router.post('/stream', optionalAuth, async (req, res) => {
+  const parsed = chatStreamSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: 'Invalid chat payload', details: parsed.error.flatten() });
+  }
+  await streamLegalChat(res, {
+    user: req.user,
+    anonymousId: parsed.data.anonymous_id || null,
+    conversationId: parsed.data.conversation_id || null,
+    prompt: parsed.data.prompt,
+    answerMode: parsed.data.answer_mode,
+    quality: parsed.data.quality,
+    focusLaws: parsed.data.focus_laws,
+    recentLaw: parsed.data.recent_law,
+  });
+});
+
+router.get('/history', optionalAuth, async (req, res, next) => {
+  try {
+    const anonymousId = String(req.query.anonymous_id || '').trim() || null;
+    const items = await listChatConversations({ user: req.user, anonymousId });
+    res.json({ items });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/:id', optionalAuth, async (req, res, next) => {
+  try {
+    const anonymousId = String(req.query.anonymous_id || '').trim() || null;
+    const data = await getChatConversation({
+      user: req.user,
+      anonymousId,
+      conversationId: req.params.id,
+    });
+    if (!data) {
+      return res.status(404).json({ error: 'Conversation not found' });
+    }
+    res.json(data);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/stop', optionalAuth, (req, res) => {
+  const streamId = String(req.body?.stream_id || '');
+  const stopped = streamId ? stopStreamById(streamId) : false;
+  res.json({ ok: true, stopped });
+});
+
+export default router;

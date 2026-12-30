@@ -1,0 +1,353 @@
+import { query } from '../config/db.js';
+import { env } from '../config/env.js';
+import { decryptSecret } from '../utils/crypto.js';
+
+function getEnvFallbackKey(provider) {
+  if (provider === 'gemini') return env.geminiApiKey;
+  if (provider === 'claude') return env.anthropicApiKey;
+  if (provider === 'openai') return env.openaiApiKey;
+  return '';
+}
+
+export async function getProviderConfig(providerName = null) {
+  let res;
+  if (providerName) {
+    res = await query(
+      'SELECT * FROM ai_provider_configs WHERE provider = $1 LIMIT 1',
+      [providerName]
+    );
+  } else {
+    res = await query(
+      `SELECT * FROM ai_provider_configs
+       WHERE is_enabled = TRUE
+       ORDER BY is_default DESC, updated_at DESC
+       LIMIT 1`
+    );
+  }
+
+  if (res.rowCount === 0) {
+    throw new Error('No enabled AI provider configured. Please configure one in Admin Dashboard.');
+  }
+
+  const row = res.rows[0];
+  let apiKey = '';
+  if (row.api_key_encrypted) {
+    try {
+      apiKey = decryptSecret(row.api_key_encrypted) || '';
+    } catch {
+      apiKey = '';
+    }
+  }
+  if (!apiKey) {
+    apiKey = getEnvFallbackKey(row.provider);
+  }
+
+  return {
+    provider: row.provider,
+    is_default: row.is_default,
+    is_enabled: row.is_enabled,
+    model_basic: row.model_basic,
+    model_advanced: row.model_advanced,
+    apiKey,
+    temperature: Number(row.temperature ?? 0.2),
+    maxTokens: Number(row.max_tokens ?? 8192),
+    extraConfig: row.extra_config || {},
+  };
+}
+
+function selectModel(config, quality = 'basic') {
+  return quality === 'advanced' ? config.model_advanced : config.model_basic;
+}
+
+export async function generateCompletion({
+  provider = null,
+  quality = 'basic',
+  systemPrompt = '',
+  messages = [],
+  signal,
+}) {
+  const config = await getProviderConfig(provider);
+  if (!config.apiKey) {
+    throw new Error(`Missing API key for provider "${config.provider}". Configure it in Admin Dashboard.`);
+  }
+  const model = selectModel(config, quality);
+
+  if (config.provider === 'gemini') {
+    return callGemini({ config, model, systemPrompt, messages, signal });
+  }
+  if (config.provider === 'claude') {
+    return callClaude({ config, model, systemPrompt, messages, signal });
+  }
+  if (config.provider === 'openai') {
+    return callOpenAI({ config, model, systemPrompt, messages, signal });
+  }
+  throw new Error(`Unsupported provider: ${config.provider}`);
+}
+
+export async function streamCompletion({
+  provider = null,
+  quality = 'basic',
+  systemPrompt = '',
+  messages = [],
+  onChunk,
+  signal,
+}) {
+  const config = await getProviderConfig(provider);
+  if (!config.apiKey) {
+    throw new Error(`Missing API key for provider "${config.provider}". Configure it in Admin Dashboard.`);
+  }
+  const model = selectModel(config, quality);
+
+  if (config.provider === 'gemini') {
+    return streamGemini({ config, model, systemPrompt, messages, onChunk, signal });
+  }
+  if (config.provider === 'claude') {
+    return streamClaude({ config, model, systemPrompt, messages, onChunk, signal });
+  }
+  if (config.provider === 'openai') {
+    return streamOpenAI({ config, model, systemPrompt, messages, onChunk, signal });
+  }
+  throw new Error(`Unsupported provider: ${config.provider}`);
+}
+
+export async function testProviderConnection(providerName) {
+  const result = await generateCompletion({
+    provider: providerName,
+    quality: 'basic',
+    systemPrompt: 'You are a health check assistant.',
+    messages: [{ role: 'user', content: 'Reply with OK in one word.' }],
+  });
+  return { ok: true, provider: providerName, sample: result.text.slice(0, 100) };
+}
+
+async function callGemini({ config, model, systemPrompt, messages, signal }) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(config.apiKey)}`;
+  const body = {
+    ...(systemPrompt ? { systemInstruction: { parts: [{ text: systemPrompt }] } } : {}),
+    contents: messages.map((m) => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.content }],
+    })),
+    generationConfig: {
+      temperature: config.temperature,
+      maxOutputTokens: config.maxTokens,
+    },
+  };
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error?.message || `Gemini API error (${res.status})`);
+  }
+  const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+  return { text, model };
+}
+
+async function streamGemini({ config, model, systemPrompt, messages, onChunk, signal }) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(config.apiKey)}`;
+  const body = {
+    ...(systemPrompt ? { systemInstruction: { parts: [{ text: systemPrompt }] } } : {}),
+    contents: messages.map((m) => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.content }],
+    })),
+    generationConfig: {
+      temperature: config.temperature,
+      maxOutputTokens: config.maxTokens,
+    },
+  };
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal,
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Gemini stream error (${res.status}): ${errText.slice(0, 300)}`);
+  }
+
+  let fullText = '';
+  await parseSseStream(res.body, (dataStr) => {
+    try {
+      const json = JSON.parse(dataStr);
+      const delta = json?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+      if (delta) {
+        fullText += delta;
+        onChunk?.(delta);
+      }
+    } catch {
+      // ignore partial non-json frames
+    }
+  });
+
+  return { text: fullText, model };
+}
+
+async function callClaude({ config, model, systemPrompt, messages, signal }) {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': config.apiKey,
+      'anthropic-version': '2023-06-01',
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: config.maxTokens,
+      temperature: config.temperature,
+      ...(systemPrompt ? { system: systemPrompt } : {}),
+      messages: messages.map((m) => ({ role: m.role, content: m.content })),
+    }),
+    signal,
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error?.message || `Claude API error (${res.status})`);
+  }
+  const text = data?.content?.map((c) => c.text || '').join('') || '';
+  return { text, model };
+}
+
+async function streamClaude({ config, model, systemPrompt, messages, onChunk, signal }) {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-api-key': config.apiKey,
+      'anthropic-version': '2023-06-01',
+    },
+    body: JSON.stringify({
+      model,
+      stream: true,
+      max_tokens: config.maxTokens,
+      temperature: config.temperature,
+      ...(systemPrompt ? { system: systemPrompt } : {}),
+      messages: messages.map((m) => ({ role: m.role, content: m.content })),
+    }),
+    signal,
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Claude stream error (${res.status}): ${errText.slice(0, 300)}`);
+  }
+
+  let fullText = '';
+  await parseSseStream(res.body, (dataStr) => {
+    try {
+      const json = JSON.parse(dataStr);
+      if (json.type === 'content_block_delta' && json.delta?.text) {
+        fullText += json.delta.text;
+        onChunk?.(json.delta.text);
+      }
+    } catch {
+      // ignore
+    }
+  });
+
+  return { text: fullText, model };
+}
+
+async function callOpenAI({ config, model, systemPrompt, messages, signal }) {
+  const apiMessages = [
+    ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
+    ...messages.map((m) => ({ role: m.role, content: m.content })),
+  ];
+
+  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${config.apiKey}`,
+    },
+    body: JSON.stringify({
+      model,
+      temperature: config.temperature,
+      max_tokens: config.maxTokens,
+      messages: apiMessages,
+    }),
+    signal,
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error?.message || `OpenAI API error (${res.status})`);
+  }
+  const text = data?.choices?.[0]?.message?.content || '';
+  return { text, model };
+}
+
+async function streamOpenAI({ config, model, systemPrompt, messages, onChunk, signal }) {
+  const apiMessages = [
+    ...(systemPrompt ? [{ role: 'system', content: systemPrompt }] : []),
+    ...messages.map((m) => ({ role: m.role, content: m.content })),
+  ];
+
+  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${config.apiKey}`,
+    },
+    body: JSON.stringify({
+      model,
+      stream: true,
+      temperature: config.temperature,
+      max_tokens: config.maxTokens,
+      messages: apiMessages,
+    }),
+    signal,
+  });
+
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`OpenAI stream error (${res.status}): ${errText.slice(0, 300)}`);
+  }
+
+  let fullText = '';
+  await parseSseStream(res.body, (dataStr) => {
+    if (dataStr === '[DONE]') return;
+    try {
+      const json = JSON.parse(dataStr);
+      const delta = json?.choices?.[0]?.delta?.content || '';
+      if (delta) {
+        fullText += delta;
+        onChunk?.(delta);
+      }
+    } catch {
+      // ignore
+    }
+  });
+
+  return { text: fullText, model };
+}
+
+async function parseSseStream(readableStream, onData) {
+  if (!readableStream) return;
+  const reader = readableStream.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    const lines = buffer.split(/\r?\n/);
+    buffer = lines.pop() || '';
+
+    for (const line of lines) {
+      if (line.startsWith('data:')) {
+        const dataStr = line.slice(5).trim();
+        if (dataStr) onData(dataStr);
+      }
+    }
+  }
+}

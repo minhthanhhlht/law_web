@@ -1,0 +1,5 @@
+@import "tailwindcss";
+@import "@mtdd/ui/styles.css";
+@import "@mtdd/ui/tailwind.css";
+
+@source "../node_modules/@mtdd/ui/dist";

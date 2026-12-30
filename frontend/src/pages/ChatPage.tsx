@@ -1,0 +1,322 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  AiStepIndicator,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  ChatComposer,
+  ChatMessage,
+  ChatTypingIndicator,
+  Drawer,
+  EmptyState,
+  PageHeader,
+  SegmentedControl,
+  Switch,
+  useToast,
+} from '@mtdd/ui';
+import {
+  getChatConversationApi,
+  getOrCreateAnonymousId,
+  listChatHistoryApi,
+  resolveCitationsApi,
+  streamLegalChatApi,
+  type ChatConversationSummary,
+  type ChatMessageItem,
+  type CitationItem,
+} from '../api/chatApi';
+import { stopChatStreamApi } from '../api/reviewApi';
+import { FocusLawModal } from '../components/FocusLawModal';
+import { LawDetailDialog } from '../components/LawDetailDialog';
+import { RagLogPanel } from '../components/RagLogPanel';
+import type { RagStep } from '../types/review';
+
+export function ChatPage() {
+  const toast = useToast();
+  const [anonymousId, setAnonymousId] = useState<string>('');
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<ChatMessageItem[]>([]);
+  const [input, setInput] = useState('');
+
+  const [answerMode, setAnswerMode] = useState<'fast' | 'auto' | 'detailed'>('auto');
+  const [advanced, setAdvanced] = useState(false);
+  const [recentLaw, setRecentLaw] = useState(false);
+  const [focusLaws, setFocusLaws] = useState<string[]>([]);
+
+  const [focusModalOpen, setFocusModalOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [history, setHistory] = useState<ChatConversationSummary[]>([]);
+
+  const [streaming, setStreaming] = useState(false);
+  const [progressLabel, setProgressLabel] = useState('');
+  const [ragSteps, setRagSteps] = useState<RagStep[]>([]);
+  const [citations, setCitations] = useState<CitationItem[]>([]);
+  const [selectedLawId, setSelectedLawId] = useState<string | null>(null);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const streamIdRef = useRef<string>('');
+
+  useEffect(() => {
+    getOrCreateAnonymousId()
+      .then((id) => {
+        setAnonymousId(id);
+        return listChatHistoryApi(id);
+      })
+      .then((res) => setHistory(res.items))
+      .catch(() => {});
+  }, []);
+
+  async function refreshHistory(anonId: string) {
+    try {
+      const res = await listChatHistoryApi(anonId);
+      setHistory(res.items);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function handleSend() {
+    const prompt = input.trim();
+    if (!prompt || streaming) return;
+
+    setInput('');
+    setStreaming(true);
+    setProgressLabel('Đang phân tích câu hỏi...');
+    setRagSteps([]);
+    setMessages((prev) => [
+      ...prev,
+      { role: 'user', content: prompt },
+      { role: 'assistant', content: '' },
+    ]);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      const anonId = anonymousId || (await getOrCreateAnonymousId());
+      await streamLegalChatApi(
+        {
+          prompt,
+          conversation_id: conversationId,
+          anonymous_id: anonId,
+          answer_mode: answerMode,
+          quality: advanced ? 'advanced' : 'basic',
+          focus_laws: focusLaws,
+          recent_law: recentLaw,
+        },
+        {
+          onConversation: ({ id, stream_id }) => {
+            setConversationId(id);
+            streamIdRef.current = stream_id;
+          },
+          onProgress: (p) => setProgressLabel(p.label),
+          onReasoning: (text) => setProgressLabel(text),
+          onRagLog: (steps) => setRagSteps(steps),
+          onDelta: (delta) => {
+            setMessages((prev) => {
+              const copy = [...prev];
+              const last = copy[copy.length - 1];
+              if (last && last.role === 'assistant') {
+                copy[copy.length - 1] = { ...last, content: last.content + delta };
+              }
+              return copy;
+            });
+          },
+          onFinal: async ({ content }) => {
+            setProgressLabel('');
+            refreshHistory(anonId);
+            if (content) {
+              try {
+                const citRes = await resolveCitationsApi([content]);
+                setCitations(citRes.items);
+              } catch {
+                // ignore
+              }
+            }
+          },
+          onError: (msg) => toast.error('Lỗi AI Hỏi đáp', msg),
+        },
+        controller.signal
+      );
+    } catch (err) {
+      if ((err as Error).name !== 'AbortError') {
+        toast.error('Không thể gửi câu hỏi', err instanceof Error ? err.message : 'Thất bại');
+      }
+    } finally {
+      setStreaming(false);
+      setProgressLabel('');
+      abortRef.current = null;
+    }
+  }
+
+  async function handleStop() {
+    abortRef.current?.abort();
+    if (streamIdRef.current) {
+      await stopChatStreamApi(streamIdRef.current).catch(() => {});
+    }
+    setStreaming(false);
+    setProgressLabel('');
+  }
+
+  async function handleLoadConversation(id: string) {
+    setHistoryOpen(false);
+    try {
+      const data = await getChatConversationApi(id, anonymousId);
+      setConversationId(data.conversation.id);
+      setMessages(data.messages || []);
+      setCitations([]);
+      setRagSteps([]);
+    } catch (err) {
+      toast.error('Không tải được hội thoại', err instanceof Error ? err.message : 'Thất bại');
+    }
+  }
+
+  return (
+    <div className="space-y-4 max-w-5xl mx-auto">
+      <PageHeader
+        title="Hỏi đáp Pháp lý AI"
+        description="Tư vấn pháp luật Việt Nam có đối chiếu Kho Luật thực tế và trích dẫn điều khoản trực tiếp."
+        actions={
+          <div className="flex items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setHistoryOpen(true)}>
+              Lịch sử ({history.length})
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setConversationId(null);
+                setMessages([]);
+                setCitations([]);
+                setRagSteps([]);
+              }}
+            >
+              Cuộc trò chuyện mới
+            </Button>
+          </div>
+        }
+      />
+
+      {/* Thanh tùy chọn câu trả lời */}
+      <Card>
+        <CardContent className="pt-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <SegmentedControl
+              size="sm"
+              value={answerMode}
+              onChange={(v) => setAnswerMode((v as 'fast' | 'auto' | 'detailed') || 'auto')}
+              options={[
+                { value: 'fast', label: 'Nhanh' },
+                { value: 'auto', label: 'Tự động' },
+                { value: 'detailed', label: 'Chi tiết' },
+              ]}
+            />
+            <Switch checked={advanced} onChange={setAdvanced} label="Model nâng cao" size="sm" />
+            <Switch checked={recentLaw} onChange={setRecentLaw} label="Ưu tiên luật mới" size="sm" />
+          </div>
+
+          <Button variant="soft" size="sm" onClick={() => setFocusModalOpen(true)}>
+            Luật áp dụng ({focusLaws.length})
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Khung hội thoại */}
+      <Card>
+        <CardContent className="pt-4 space-y-4">
+          <div className="min-h-[360px] max-h-[55vh] overflow-y-auto space-y-3 pr-1">
+            {messages.length === 0 ? (
+              <EmptyState
+                title="Đặt câu hỏi pháp lý bất kỳ"
+                description="Ví dụ: Mức phạt vi phạm hợp đồng thương mại tối đa là bao nhiêu phần trăm? Hoặc hợp đồng dịch vụ cần lưu ý gì?"
+              />
+            ) : (
+              messages.map((m, idx) => (
+                <ChatMessage key={m.id || idx} role={m.role} content={m.content} />
+              ))
+            )}
+
+            {streaming && (
+              <div className="space-y-2">
+                {progressLabel && <AiStepIndicator label={progressLabel} active />}
+                <ChatTypingIndicator label="Trợ lý AI đang phản hồi..." />
+              </div>
+            )}
+          </div>
+
+          {ragSteps.length > 0 && <RagLogPanel steps={ragSteps} />}
+
+          {citations.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <span className="text-xs font-medium opacity-70">Căn cứ được trích dẫn:</span>
+              {citations.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setSelectedLawId(c.id)}
+                  className="cursor-pointer"
+                >
+                  <Badge tone={c.eff_status === 0 ? 'danger' : 'primary'}>
+                    {c.number} — {c.title}
+                  </Badge>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="flex items-end gap-2">
+            <div className="flex-1">
+              <ChatComposer
+                value={input}
+                onChange={setInput}
+                onSend={handleSend}
+                placeholder="Nhập câu hỏi pháp lý của bạn..."
+                loading={streaming}
+                disabled={streaming}
+              />
+            </div>
+            {streaming && (
+              <Button variant="danger" size="sm" onClick={handleStop}>
+                Dừng
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <FocusLawModal
+        open={focusModalOpen}
+        onClose={() => setFocusModalOpen(false)}
+        selected={focusLaws}
+        onChange={setFocusLaws}
+      />
+
+      <LawDetailDialog lawId={selectedLawId} onClose={() => setSelectedLawId(null)} />
+
+      <Drawer
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        title="Lịch sử hỏi đáp pháp lý"
+        size="md"
+      >
+        <div className="space-y-2">
+          {history.length === 0 ? (
+            <EmptyState title="Chưa có lịch sử" description="Bạn chưa đặt câu hỏi nào." />
+          ) : (
+            history.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleLoadConversation(item.id)}
+                className="w-full text-left rounded-lg border p-3 hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer flex items-center justify-between gap-2"
+              >
+                <span className="text-sm font-medium truncate">{item.title}</span>
+                <Badge tone="slate">{item.answer_mode}</Badge>
+              </button>
+            ))
+          )}
+        </div>
+      </Drawer>
+    </div>
+  );
+}

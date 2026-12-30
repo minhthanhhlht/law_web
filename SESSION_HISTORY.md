@@ -1,0 +1,535 @@
+# Lịch sử các phiên làm việc — LAW_WEB
+
+> File này lưu lại chi tiết toàn bộ các file đã thêm, sửa, xóa và kết quả kiểm thử sau mỗi phiên làm việc theo quy định tại `AGENTS.md`.
+
+---
+
+## Phiên 01 — 2026-12-30 21:20 (Khởi tạo Kế hoạch, Rules & Phân tích hệ thống)
+
+### 1. Mục tiêu phiên
+- Phân tích `CONTRACT_REVIEW_PLAN.md` và `USAGE_UI.md`.
+- Chốt các yêu cầu bổ sung (Multi-AI Provider, Admin Dashboard, phân quyền `admin`/`user`, cài đặt `@mtdd/ui` từ GitHub, kiểm tra môi trường máy).
+- Thiết lập bộ Rules dự án và file lưu lịch sử phiên trước khi bước vào Phase 1.
+
+### 2. Chi tiết thay đổi
+- **Sửa [`CONTRACT_REVIEW_PLAN.md`](file:///d:/LAW_WEB/CONTRACT_REVIEW_PLAN.md):**
+  - Cập nhật Tech Stack: `@mtdd/ui` cài từ `github:minhthanhhlht/mtdd-ui#v1.0.0`, thêm `bcryptjs` + `jsonwebtoken` + `mammoth`, PostgreSQL dùng `tsvector` mặc định (tùy chọn `pgvector`), LibreOffice tùy chọn qua `LIBREOFFICE_PATH`.
+  - Bổ sung kiến trúc **Multi-AI Provider** (`aiProviderService.js`) hỗ trợ **Gemini**, **Claude (Anthropic)** và **OpenAI**.
+  - Bổ sung phân quyền RBAC (`admin` / `user`) ở bảng `users`, middleware `auth.js` (`requireAuth`, `requireAdmin`), và `authRoutes.js`.
+  - Bổ sung bảng `ai_provider_configs` (mã hóa API key AES-256-GCM), `adminRoutes.js`, và trang `AdminDashboardPage.tsx` (`/admin`).
+  - Cập nhật lộ trình Phase 1 và Phase 2 khớp với các hạng mục mới.
+- **Tạo mới [`AGENTS.md`](file:///d:/LAW_WEB/AGENTS.md):**
+  - Thiết lập 6 nhóm Rules bắt buộc cho dự án (Ghi nhật ký `SESSION_HISTORY.md`, bám sát PLAN, chuẩn `@mtdd/ui`, bảo mật/RBAC/IDOR, kiểm chứng build/test, quy ước ngôn ngữ).
+- **Tạo mới [`SESSION_HISTORY.md`](file:///d:/LAW_WEB/SESSION_HISTORY.md):**
+  - Khởi tạo nhật ký phiên và ghi nhận Phiên 01.
+
+### 3. Kiểm tra môi trường đã chạy
+- `node -v` → `v22.23.4`
+- `npm -v` → `10.9.9`
+- Kiểm tra `psql`, `docker`, `soffice` trong `PATH` và `C:\Program Files`: chưa có sẵn trong PATH (cần cấu hình `DATABASE_URL` PostgreSQL trong `.env` khi chạy Backend; LibreOffice là tùy chọn).
+
+### 4. Bước tiếp theo
+- **Phase 1:** Khởi tạo cấu trúc `backend/` + `frontend/`, cài đặt dependencies (bao gồm `@mtdd/ui`), viết migration PostgreSQL (`001_init_schema.sql`), seed tài khoản Admin và hệ thống Auth (`register`, `login`, `me`, `requireAuth`, `requireAdmin`).
+
+---
+
+## Phiên 02 — 2026-12-30 21:26 (Hoàn thành Phase 1: Khung Backend, DB Migrations, Auth RBAC & Frontend `@mtdd/ui`)
+
+### 1. Mục tiêu phiên
+- Khởi tạo hoàn chỉnh cấu trúc `backend/` (Node.js ESM + Express 5 + PostgreSQL) và `frontend/` (React 19 + Vite + TypeScript strict + Tailwind CSS v4 + `@mtdd/ui`).
+- Xây dựng DB schema, migration, seed tài khoản Admin mặc định, hệ thống Auth JWT + phân quyền `admin`/`user`, upload hợp đồng (<= 50MB) và trích xuất văn bản theo trang.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Cấu hình chung:**
+  - Tạo mới [`.gitignore`](file:///d:/LAW_WEB/.gitignore)
+- **Backend (`d:\LAW_WEB\backend`):**
+  - Tạo mới [`package.json`](file:///d:/LAW_WEB/backend/package.json) & [`.env.example`](file:///d:/LAW_WEB/backend/.env.example)
+  - Tạo mới [`env.js`](file:///d:/LAW_WEB/backend/src/config/env.js), [`db.js`](file:///d:/LAW_WEB/backend/src/config/db.js), [`crypto.js`](file:///d:/LAW_WEB/backend/src/utils/crypto.js) (`encryptSecret` / `decryptSecret` AES-256-GCM)
+  - Tạo mới [`001_init_schema.sql`](file:///d:/LAW_WEB/backend/migrations/001_init_schema.sql) (8 bảng: `users`, `ai_provider_configs`, `review_sessions`, `review_findings`, `review_messages`, `law_documents`, `law_units`, `law_relations`, `law_forms`)
+  - Tạo mới [`migrate.js`](file:///d:/LAW_WEB/backend/src/db/migrate.js) & [`seed.js`](file:///d:/LAW_WEB/backend/src/db/seed.js) (seed Admin + 3 cấu hình mặc định `gemini`, `claude`, `openai`)
+  - Tạo mới [`auth.js`](file:///d:/LAW_WEB/backend/src/middlewares/auth.js) (`requireAuth`, `requireAdmin`) & [`upload.js`](file:///d:/LAW_WEB/backend/src/middlewares/upload.js) (multer `.doc`, `.docx`, `.pdf` <= 50 MB)
+  - Tạo mới [`authService.js`](file:///d:/LAW_WEB/backend/src/services/authService.js) & [`authRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/authRoutes.js) (`/api/auth/register`, `/login`, `/me`)
+  - Tạo mới [`documentService.js`](file:///d:/LAW_WEB/backend/src/services/documentService.js) (`convertDocToPdf` tùy chọn LibreOffice, `extractPdfPages` via `pdfjs-dist`, `extractDocxPages` via `mammoth`, `detectExpiredLaws`)
+  - Tạo mới [`reviewRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/reviewRoutes.js) (`/api/review/process`, `/history`, `/file/:conversationId`, `/:conversationId` kèm kiểm tra IDOR) & [`server.js`](file:///d:/LAW_WEB/backend/src/server.js)
+- **Frontend (`d:\LAW_WEB\frontend`):**
+  - Tạo mới [`package.json`](file:///d:/LAW_WEB/frontend/package.json) (cài `@mtdd/ui` từ `github:minhthanhhlht/mtdd-ui#v1.0.0`, `lucide-react`, `react-router-dom`), [`tsconfig.json`](file:///d:/LAW_WEB/frontend/tsconfig.json), [`vite.config.ts`](file:///d:/LAW_WEB/frontend/vite.config.ts), [`index.html`](file:///d:/LAW_WEB/frontend/index.html), [`index.css`](file:///d:/LAW_WEB/frontend/src/index.css)
+  - Tạo mới [`auth.ts`](file:///d:/LAW_WEB/frontend/src/types/auth.ts), [`client.ts`](file:///d:/LAW_WEB/frontend/src/api/client.ts), [`authApi.ts`](file:///d:/LAW_WEB/frontend/src/api/authApi.ts), [`AuthContext.tsx`](file:///d:/LAW_WEB/frontend/src/contexts/AuthContext.tsx)
+  - Tạo mới [`ProtectedRoute.tsx`](file:///d:/LAW_WEB/frontend/src/components/ProtectedRoute.tsx), [`MainLayout.tsx`](file:///d:/LAW_WEB/frontend/src/components/MainLayout.tsx) (`AppShell`), [`LoginPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/LoginPage.tsx), [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx), [`AdminDashboardPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/AdminDashboardPage.tsx), [`App.tsx`](file:///d:/LAW_WEB/frontend/src/App.tsx), [`main.tsx`](file:///d:/LAW_WEB/frontend/src/main.tsx)
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `backend/`: `npm install` thành công (`added 141 packages`); kiểm tra syntax toàn bộ file `.js` bằng `node --check` → `Backend syntax OK`.
+- `frontend/`: `npm install` + `npm install lucide-react` thành công (`0 vulnerabilities`); `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 7.29s`).
+
+### 4. Tồn đọng / Bước tiếp theo
+- Chưa chạy `db:migrate` và `db:seed` do cần bạn tạo file `backend/.env` với `DATABASE_URL` trỏ tới PostgreSQL local của bạn.
+- **Phase 2:** Xây `aiProviderService.js` (Gemini, Claude, OpenAI), API `/api/admin/*` + hoàn thiện UI cấu hình AI & quản lý Users trên `AdminDashboardPage.tsx`, và xây luồng SSE `/api/review/generate` + `/api/review/stream`.
+
+---
+
+## Phiên 03 — 2026-12-30 21:27 (Cấu hình chạy chung BE + FE bằng 1 lệnh / 1 server)
+
+### 1. Mục tiêu phiên
+- Hỗ trợ chạy cả Backend và Frontend chung bằng 1 lệnh `npm run dev` ở thư mục gốc (`d:\LAW_WEB`) và chế độ chạy 1 server duy nhất (Express phục vụ luôn `frontend/dist`) khi build production.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Tạo mới [`package.json`](file:///d:/LAW_WEB/package.json):** Thêm các script gốc (`dev`, `build`, `start`, `db:migrate`, `db:seed`).
+- **Tạo mới [`dev.mjs`](file:///d:/LAW_WEB/scripts/dev.mjs):** Script Node không phụ thuộc ngoài, khởi chạy song song `backend` (`[BE]`) và `frontend` (`[FE]`) trong cùng 1 terminal.
+- **Sửa [`server.js`](file:///d:/LAW_WEB/backend/src/server.js):** Tự động phục vụ file tĩnh từ `frontend/dist` và fallback SPA (`index.html`) cho mọi route ngoài `/api/*` (cú pháp Express 5 `/{*splat}`).
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check "d:\LAW_WEB\scripts\dev.mjs"` và `node --check "d:\LAW_WEB\backend\src\server.js"` → `Syntax OK`.
+
+### 4. Tồn đọng / Bước tiếp theo
+- Tạo `backend/.env` với `DATABASE_URL`, chạy `npm run db:migrate && npm run db:seed`, sau đó chạy `npm run dev` tại `d:\LAW_WEB`.
+- Tiến hành **Phase 2** (Multi-AI Provider + Admin Dashboard + SSE Review).
+
+---
+
+## Phiên 04 — 2026-12-30 21:28 (Chốt kiến trúc 1 Server duy nhất trên port 4000)
+
+### 1. Mục tiêu phiên
+- Chuyển chế độ `npm run dev` sang kiến trúc **1 server Express duy nhất** phục vụ cả giao diện (`frontend/dist`) lẫn API (`/api/*`) trên cùng cổng `4000` (không chạy Vite dev server port `5173` riêng).
+
+### 2. Chi tiết thay đổi theo từng file
+- **Sửa [`package.json`](file:///d:/LAW_WEB/frontend/package.json):** Thêm script `"build:watch": "vite build --watch"`.
+- **Sửa [`dev.mjs`](file:///d:/LAW_WEB/scripts/dev.mjs):** Chạy `FE-BUILD` (`vite build --watch` tự build lại `frontend/dist` khi sửa code) + `SERVER` (`backend` phục vụ cả FE và API trên `http://localhost:4000`).
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check "d:\LAW_WEB\scripts\dev.mjs"` → `Syntax OK`.
+
+### 4. Bước tiếp theo
+- Tạo `backend/.env`, chạy `npm run db:migrate && npm run db:seed`, rồi chạy `npm run dev` (hoặc `npm run build && npm start`) và truy cập `http://localhost:4000`.
+- Bắt đầu **Phase 2: Multi-AI Provider + Admin Dashboard + SSE Review**.
+
+---
+
+## Phiên 05 — 2026-12-30 21:31 (Hoàn thành Phase 2 → Phase 5: Multi-AI, Admin Dashboard, SSE Review, PDF Highlight, Export `.docx`, Chia sẻ)
+
+### 1. Mục tiêu phiên
+- Hoàn thiện toàn bộ phần còn lại của hệ thống `LAW_WEB` theo `CONTRACT_REVIEW_PLAN.md`: Multi-AI Provider (`Gemini`, `Claude`, `OpenAI`), Admin Dashboard đầy đủ, Law RAG, SSE Review & Chat AI, Split-Screen PDF Highlight, sửa đề xuất inline, xuất `.docx` redline, lịch sử & chia sẻ chỉ đọc.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend (`d:\LAW_WEB\backend`):**
+  - Cài thêm `docx` (`package.json`).
+  - Tạo mới [`aiProviderService.js`](file:///d:/LAW_WEB/backend/src/services/aiProviderService.js): Adapter thống nhất gọi & stream cho **Gemini**, **Claude (Anthropic)** và **OpenAI**, đọc API key giải mã từ DB (`ai_provider_configs`) hoặc fallback `.env`, hỗ trợ `testProviderConnection`.
+  - Tạo mới [`adminService.js`](file:///d:/LAW_WEB/backend/src/services/adminService.js) & [`adminRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/adminRoutes.js): `/api/admin/ai-settings`, `/api/admin/ai-settings/:provider/test`, `/api/admin/users`, `/api/admin/laws`, `/api/admin/laws/upload` (bảo vệ bởi `requireAuth` + `requireAdmin`).
+  - Tạo mới [`lawRagService.js`](file:///d:/LAW_WEB/backend/src/services/lawRagService.js) & [`lawRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/lawRoutes.js): Bóc tách văn bản theo `Điều`, lưu `law_documents`/`law_units`, tìm kiếm `tsvector` (`/api/law/search`, `/api/law/citations`).
+  - Cập nhật [`seed.js`](file:///d:/LAW_WEB/backend/src/db/seed.js): Seed thêm 3 văn bản pháp luật mẫu (`91/2015/QH13`, `36/2005/QH11`, `68/2014/QH13` hết hiệu lực).
+  - Tạo mới [`aiReviewService.js`](file:///d:/LAW_WEB/backend/src/services/aiReviewService.js): Stream SSE `/api/review/generate` (`reviewed_contract`, `reasoning`, `ragLog`, `streamingReviewSummary`, `streamingReviewFinding`, `finalResponse`) và `/api/review/stream`, hỗ trợ `AbortController` (`stopStreamById`).
+  - Tạo mới [`docxExportService.js`](file:///d:/LAW_WEB/backend/src/services/docxExportService.js): Tạo file `.docx` gồm tóm tắt, bảng tổng hợp rủi ro và chi tiết đề xuất chỉnh sửa redline.
+  - Cập nhật [`reviewRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/reviewRoutes.js) & [`server.js`](file:///d:/LAW_WEB/backend/src/server.js): Bổ sung `/generate`, `/stream`, `PATCH /findings/:conversationId`, `GET /export-docx/:conversationId`, `POST /share/:conversationId`, `GET /shared/:shareId`, `POST /api/chat/stop`.
+- **Frontend (`d:\LAW_WEB\frontend`):**
+  - Cài thêm `pdfjs-dist` (`package.json`).
+  - Tạo mới [`adminApi.ts`](file:///d:/LAW_WEB/frontend/src/api/adminApi.ts) & hoàn thiện [`AdminDashboardPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/AdminDashboardPage.tsx) (3 tab: Cấu hình AI Gemini/Claude/OpenAI + Test Key, Kho Luật, Quản lý Users).
+  - Tạo mới [`review.ts`](file:///d:/LAW_WEB/frontend/src/types/review.ts), [`vn-text-match.ts`](file:///d:/LAW_WEB/frontend/src/utils/vn-text-match.ts), [`reviewApi.ts`](file:///d:/LAW_WEB/frontend/src/api/reviewApi.ts).
+  - Tạo mới các component: [`PreAnalysisModal.tsx`](file:///d:/LAW_WEB/frontend/src/components/PreAnalysisModal.tsx), [`ExpiredLawBanner.tsx`](file:///d:/LAW_WEB/frontend/src/components/ExpiredLawBanner.tsx), [`RagLogPanel.tsx`](file:///d:/LAW_WEB/frontend/src/components/RagLogPanel.tsx), [`FindingCard.tsx`](file:///d:/LAW_WEB/frontend/src/components/FindingCard.tsx), [`ReviewChatPanel.tsx`](file:///d:/LAW_WEB/frontend/src/components/ReviewChatPanel.tsx), [`PdfHighlightViewer.tsx`](file:///d:/LAW_WEB/frontend/src/components/PdfHighlightViewer.tsx).
+  - Hoàn thiện [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx) (Split-screen 2/5 + 3/5, Drawer lịch sử, Dialog chia sẻ, Export `.docx`), tạo mới [`SharedReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/SharedReviewPage.tsx) và cập nhật [`App.tsx`](file:///d:/LAW_WEB/frontend/src/App.tsx).
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `backend/`: `npm install docx` thành công; kiểm tra toàn bộ `backend/src/**/*.js` bằng `node --check` → `Backend syntax OK`.
+- `frontend/`: `npm install pdfjs-dist` thành công; `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 11.01s`).
+
+### 4. Bước tiếp theo (Chạy thực tế)
+1. Tạo `backend/.env` từ `backend/.env.example` và điền `DATABASE_URL` PostgreSQL.
+2. Chạy `npm run db:migrate && npm run db:seed` tại `d:\LAW_WEB`.
+3. Chạy `npm run dev` tại `d:\LAW_WEB` (1 server duy nhất tại `http://localhost:4000`).
+4. Đăng nhập Admin (`admin@lawweb.local` / `Admin@123456`) → vào `/admin` nhập API Key cho Gemini / Claude / OpenAI → bấm **Test** và trải nghiệm rà soát hợp đồng tại `/review`.
+
+---
+
+## Phiên 06 — 2026-12-30 21:33 (Khởi tạo `.env` & Chạy server)
+
+### 1. Mục tiêu phiên
+- Kiểm tra PostgreSQL local, tạo `backend/.env` từ `backend/.env.example` và khởi chạy server tại `http://localhost:4000`.
+
+### 2. Chi tiết thay đổi
+- **Tạo mới `backend/.env`** (copy từ [`backend/.env.example`](file:///d:/LAW_WEB/backend/.env.example), được ignore bởi `.gitignore`).
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- Kiểm tra PostgreSQL (`Get-Service "*postgres*"` và `localhost:5432`): chưa thấy PostgreSQL đang chạy trên `localhost:5432`.
+- Khởi chạy `npm start` (`node backend/src/server.js`) dưới dạng background daemon tại `http://localhost:4000`.
+
+### 4. Tồn đọng / Bước tiếp theo
+- Bật PostgreSQL (hoặc điền `DATABASE_URL` thực tế vào `backend/.env`) rồi chạy `npm run db:migrate && npm run db:seed` để tạo bảng và tài khoản Admin.
+
+---
+
+## Phiên 07 — 2026-12-30 21:35 (Cấu hình `DATABASE_URL` & Bổ sung auto-create DB trong `migrate.js`)
+
+### 1. Mục tiêu phiên
+- Cập nhật `backend/.env` trỏ tới PostgreSQL `192.168.20.28:6021` (`mtdd`) và chạy migration + seed.
+
+### 2. Chi tiết thay đổi
+- **Sửa `backend/.env`:** Đặt `DATABASE_URL=postgresql://mtdd:MinhThanh%406021@192.168.20.28:6021/law_web`.
+- **Sửa [`migrate.js`](file:///d:/LAW_WEB/backend/src/db/migrate.js):** Thêm `ensureDatabaseExists()` tự động kiểm tra và tạo database `law_web` nếu chưa tồn tại trước khi chạy SQL migration.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run db:migrate` → thất bại với lỗi mạng `Error: connect ECONNREFUSED 192.168.20.28:6021`.
+
+### 4. Tồn đọng / Bước tiếp theo
+- Kiểm tra lại dịch vụ PostgreSQL hoặc firewall/mạng LAN tới `192.168.20.28:6021`, sau đó chạy lại `npm run db:migrate && npm run db:seed` và restart server.
+
+---
+
+## Phiên 08 — 2026-12-30 21:38 (Kết nối PostgreSQL port 2410, tách schema `law_web`, Migrate/Seed & Khởi chạy Server)
+
+### 1. Mục tiêu phiên
+- Kết nối PostgreSQL tại `192.168.20.28:2410` (database `mtdd`), cô lập bảng của `LAW_WEB` vào schema `law_web` để không xung đột với bảng `users` sẵn có ở `public`.
+- Chạy migration, seed dữ liệu mẫu và khởi động server tại `http://localhost:4000`.
+
+### 2. Chi tiết thay đổi
+- **Sửa `backend/.env`:** Cập nhật `DATABASE_URL=postgresql://mtdd:MinhThanh%406021@192.168.20.28:2410/mtdd`.
+- **Sửa [`db.js`](file:///d:/LAW_WEB/backend/src/config/db.js):** Thêm `options: '-c search_path=law_web,public'` vào `Pool`.
+- **Sửa [`migrate.js`](file:///d:/LAW_WEB/backend/src/db/migrate.js):** Tự động `CREATE SCHEMA IF NOT EXISTS law_web;` và `SET search_path TO law_web, public;` trước khi chạy migration.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run db:migrate` → `[Migrate] Applied 001_init_schema.sql`.
+- `npm run db:seed` → `[Seed] Admin (admin@lawweb.local) and AI provider defaults ensured.` & `[Seed] Sample law documents ensured.`
+- Khởi chạy `npm start` (`http://localhost:4000`).
+
+---
+
+## Phiên 09 — 2026-12-30 21:40 (Nâng giới hạn upload lên 100 MB & Cấu hình `MAX_UPLOAD_MB`)
+
+### 1. Mục tiêu phiên
+- Nâng giới hạn upload file hợp đồng từ `50 MB` lên `100 MB` và đưa thành biến môi trường `MAX_UPLOAD_MB`.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Sửa `backend/.env` & [`backend/.env.example`](file:///d:/LAW_WEB/backend/.env.example):** Thêm `MAX_UPLOAD_MB=100`.
+- **Sửa [`env.js`](file:///d:/LAW_WEB/backend/src/config/env.js):** Đọc `maxUploadMb` (mặc định `100`).
+- **Sửa [`upload.js`](file:///d:/LAW_WEB/backend/src/middlewares/upload.js):** Dùng `env.maxUploadMb * 1024 * 1024`.
+- **Sửa [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx):** Cập nhật `maxSizeMb={100}` và nhãn hiển thị `100 MB`.
+- **Sửa [`AGENTS.md`](file:///d:/LAW_WEB/AGENTS.md) & [`CONTRACT_REVIEW_PLAN.md`](file:///d:/LAW_WEB/CONTRACT_REVIEW_PLAN.md):** Đồng bộ tài liệu giới hạn upload `100 MB`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check` cho `env.js` & `upload.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 10.09s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`.
+
+---
+
+## Phiên 10 — 2026-12-30 21:41 (Bổ sung Rule tự động Build & Restart Server)
+
+### 1. Mục tiêu phiên
+- Bổ sung quy tắc bắt buộc tự động build và restart server sau khi chỉnh sửa source code vào `AGENTS.md`.
+
+### 2. Chi tiết thay đổi
+- **Sửa [`AGENTS.md`](file:///d:/LAW_WEB/AGENTS.md):** Thêm quy tắc tại mục 5 về việc tự động chạy `npm run build`, khởi động lại server `npm start` (`http://localhost:4000`) và kiểm tra `/api/health` sau khi hoàn thành chỉnh sửa source code.
+
+---
+
+## Phiên 11 — 2026-12-30 21:42 (Thêm nút ẩn/hiện sidebar ở `sidebarFooter`)
+
+### 1. Mục tiêu phiên
+- Thêm nút thu gọn/mở rộng sidebar ở phía dưới thanh sidebar (`sidebarFooter`).
+
+### 2. Chi tiết thay đổi
+- **Sửa [`MainLayout.tsx`](file:///d:/LAW_WEB/frontend/src/components/MainLayout.tsx):** Thêm state `collapsed`, truyền `collapsed` vào `AppShell` và thêm nút toggle (`PanelLeftClose` / `PanelLeftOpen`) trong `sidebarFooter`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 11.23s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`.
+
+---
+
+## Phiên 12 — 2026-12-30 22:00 (Tách Admin Dashboard chạy trên Subdomain `admin.*`)
+
+### 1. Mục tiêu phiên
+- Cho phép Admin Dashboard chạy trên subdomain riêng (`admin.localhost` / `admin.tenmien.com`) mà vẫn dùng chung 1 codebase và 1 server duy nhất.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Tạo mới [`subdomain.ts`](file:///d:/LAW_WEB/frontend/src/utils/subdomain.ts) & [`vite-env.d.ts`](file:///d:/LAW_WEB/frontend/src/vite-env.d.ts):** Hàm `isAdminSubdomain()` (nhận diện `admin.*` hoặc `VITE_ADMIN_HOST`) và `getMainDomainOrigin()`.
+- **Sửa [`App.tsx`](file:///d:/LAW_WEB/frontend/src/App.tsx):** Khi truy cập từ `admin.*`, route `/` mở thẳng `AdminDashboardPage` (bắt buộc `role === 'admin'`); khi truy cập từ domain chính, chỉ mở `/review`, `/shared/:shareId` và ẩn `/admin`.
+- **Sửa [`LoginPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/LoginPage.tsx), [`MainLayout.tsx`](file:///d:/LAW_WEB/frontend/src/components/MainLayout.tsx), [`ProtectedRoute.tsx`](file:///d:/LAW_WEB/frontend/src/components/ProtectedRoute.tsx):** Ẩn đăng ký & chặn tài khoản `user` thường đăng nhập trên subdomain `admin.*`; điều chỉnh sidebar tương ứng theo domain.
+- **Sửa [`server.js`](file:///d:/LAW_WEB/backend/src/server.js):** Mở rộng CORS hỗ trợ danh sách `CORS_ORIGIN` cách nhau bởi dấu phẩy và tự động cho phép `admin.localhost`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check "d:\LAW_WEB\backend\src\server.js"` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.79s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`.
+
+---
+
+## Phiên 13 — 2026-12-30 22:02 (Thêm nút mở Admin Dashboard chỉ hiển thị cho tài khoản Admin)
+
+### 1. Mục tiêu phiên
+- Thêm nút truy cập nhanh sang **Admin Dashboard** (`admin.*` subdomain) trên giao diện chính, chỉ hiển thị khi `user.role === 'admin'`.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Sửa [`subdomain.ts`](file:///d:/LAW_WEB/frontend/src/utils/subdomain.ts):** Thêm hàm `getAdminDomainOrigin()`.
+- **Sửa [`MainLayout.tsx`](file:///d:/LAW_WEB/frontend/src/components/MainLayout.tsx):** Khi `!adminMode && user?.role === 'admin'`, hiển thị nút **Admin Dashboard** ở cả sidebar (`navItems`) và thanh trên (`topbarRight`) để mở sang subdomain `admin.*`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 12.44s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`.
+
+---
+
+## Phiên 14 — 2026-12-30 22:05 (Thêm nút ẩn/hiện mật khẩu tại màn hình Login)
+
+### 1. Mục tiêu phiên
+- Bổ sung nút ẩn/hiện mật khẩu (biểu tượng con mắt) trên ô nhập mật khẩu ở `LoginPage.tsx`.
+
+### 2. Chi tiết thay đổi
+- **Sửa [`LoginPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/LoginPage.tsx):** Thêm state `showPassword` và nút toggle (`Eye` / `EyeOff`) ở bên phải ô nhập mật khẩu.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.97s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`.
+
+---
+
+## Phiên 15 — 2026-12-30 22:06 (Đổi nhãn `Trang Rà soát (User)` thành `Trang chủ`)
+
+### 1. Mục tiêu phiên
+- Đổi nhãn menu điều hướng từ `Trang Rà soát (User)` sang `Trang chủ` trên giao diện Admin subdomain.
+
+### 2. Chi tiết thay đổi
+- **Sửa [`MainLayout.tsx`](file:///d:/LAW_WEB/frontend/src/components/MainLayout.tsx):** Cập nhật `label: 'Trang chủ'` cho mục `open-user-app`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 10.45s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`.
+
+---
+
+## Phiên 16 — 2026-12-30 22:08 (Tạo trang Kho Văn bản Pháp luật `/laws`)
+
+### 1. Mục tiêu phiên
+- Tạo trang `/laws` cho phép người dùng và Admin xem danh sách văn bản trong Kho Luật, lọc theo hiệu lực, tìm kiếm theo từ khóa/số hiệu và đọc chi tiết từng Điều/Khoản.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`lawRagService.js`](file:///d:/LAW_WEB/backend/src/services/lawRagService.js): Thêm `getLawDocumentById(id)` trả về metadata văn bản kèm danh sách `law_units`.
+  - Sửa [`lawRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/lawRoutes.js): Thêm endpoint `GET /api/law/:id`.
+- **Frontend:**
+  - Tạo mới [`lawApi.ts`](file:///d:/LAW_WEB/frontend/src/api/lawApi.ts) (`listLawsApi`, `searchLawUnitsApi`, `getLawDetailApi`).
+  - Tạo mới [`LawsPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/LawsPage.tsx) (tìm kiếm, lọc hiệu lực, danh sách văn bản, kết quả khớp điều khoản và khung đọc chi tiết từng Điều).
+  - Sửa [`App.tsx`](file:///d:/LAW_WEB/frontend/src/App.tsx) & [`MainLayout.tsx`](file:///d:/LAW_WEB/frontend/src/components/MainLayout.tsx): Gắn route `/laws` và mục menu **Kho Luật** ở cả giao diện User và Admin subdomain.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check` cho `lawRagService.js` & `lawRoutes.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 10.72s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`.
+
+---
+
+## Phiên 17 — 2026-12-30 22:11 (Thêm quyền `super` cao nhất & Bảo vệ phân cấp `super > admin > user`)
+
+### 1. Mục tiêu phiên
+- Bổ sung role `super` là quyền cao nhất (`super > admin > user`), chặn các quyền dưới `super` không được thay đổi tài khoản `super`, chặn tự hạ quyền/tự khóa chính mình, và khôi phục tài khoản Admin mặc định lên `super`.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Tạo mới [`002_add_super_role.sql`](file:///d:/LAW_WEB/backend/migrations/002_add_super_role.sql): Cập nhật constraint `users_role_check` cho phép `'super'`, `'admin'`, `'user'`.
+  - Sửa [`seed.js`](file:///d:/LAW_WEB/backend/src/db/seed.js): Seed & khôi phục tài khoản `admin@lawweb.local` với role `'super'` và `is_active = TRUE`.
+  - Sửa [`auth.js`](file:///d:/LAW_WEB/backend/src/middlewares/auth.js), [`reviewRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/reviewRoutes.js), [`aiReviewService.js`](file:///d:/LAW_WEB/backend/src/services/aiReviewService.js): Thêm `isAdminRole(role)` cho phép cả `'super'` và `'admin'`.
+  - Sửa [`adminService.js`](file:///d:/LAW_WEB/backend/src/services/adminService.js) & [`adminRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/adminRoutes.js): Chặn tự hạ quyền/tự khóa bản thân (`targetUserId === actorUser.id`), chặn `admin` chỉnh sửa tài khoản `super` hoặc nâng quyền lên `super`.
+- **Frontend:**
+  - Sửa [`auth.ts`](file:///d:/LAW_WEB/frontend/src/types/auth.ts): Thêm `'super'` vào `UserRole` và helper `isAdminRole`.
+  - Sửa [`ProtectedRoute.tsx`](file:///d:/LAW_WEB/frontend/src/components/ProtectedRoute.tsx), [`LoginPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/LoginPage.tsx), [`MainLayout.tsx`](file:///d:/LAW_WEB/frontend/src/components/MainLayout.tsx): Hỗ trợ phân quyền `super` và `admin`.
+  - Sửa [`AdminDashboardPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/AdminDashboardPage.tsx): Hiển thị badge `SUPER`/`ADMIN`/`USER`, ẩn nút sửa đối với tài khoản hiện tại và tài khoản `super` (nếu người thao tác không phải `super`), dùng `Select` chọn role hợp lệ theo cấp bậc.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run db:migrate` → `[Migrate] Applied 002_add_super_role.sql`.
+- `npm run db:seed` → khôi phục `admin@lawweb.local` lên `super`.
+- `node --check` toàn bộ `backend/src/**/*.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 11.16s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`.
+
+---
+
+## Phiên 18 — 2026-12-30 22:13 (Ẩn mục `Admin Dashboard` khỏi sidebar domain chính, chỉ giữ nút trên header)
+
+### 1. Mục tiêu phiên
+- Bỏ mục `Admin Dashboard` khỏi thanh sidebar trên domain chính, chỉ giữ lại nút `Admin Dashboard` trên thanh header (`topbarRight`) dành cho tài khoản `super`/`admin`.
+
+### 2. Chi tiết thay đổi
+- **Sửa [`MainLayout.tsx`](file:///d:/LAW_WEB/frontend/src/components/MainLayout.tsx):** Xóa mục `admin-portal` khỏi `navItems` khi `!adminMode`, giữ nguyên nút `Admin Dashboard` trên `topbarRight`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 9.97s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`.
+
+---
+
+## Phiên 19 — 2026-12-30 22:19 (Đồng bộ PLAN & Triển khai Phân hệ Hỏi đáp Pháp lý AI `/` + Tra cứu Văn bản `/tra-cuu-van-ban`)
+
+### 1. Mục tiêu phiên
+- Đồng bộ `CONTRACT_REVIEW_PLAN.md` (kết hợp 3 phân hệ mới cùng Multi-AI Provider, `super > admin > user`, `admin.*` subdomain, 100 MB).
+- Triển khai đầy đủ Phân hệ 1 (**Hỏi đáp pháp lý AI** tại `/`) và nâng cấp Phân hệ 3 (**Tra cứu văn bản pháp luật** tại `/tra-cuu-van-ban` & `/tra-cuu-van-ban/:id`), đồng bộ route Review `/phan-tich-hop-dong`.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Tài liệu:**
+  - Sửa [`CONTRACT_REVIEW_PLAN.md`](file:///d:/LAW_WEB/CONTRACT_REVIEW_PLAN.md): Đồng bộ Multi-AI Provider, RBAC `super > admin > user`, subdomain `admin.*` và giới hạn upload `100 MB`.
+- **Backend:**
+  - Tạo mới [`003_add_chat_tables.sql`](file:///d:/LAW_WEB/backend/migrations/003_add_chat_tables.sql): Thêm bảng `chat_conversations` và `chat_messages`.
+  - Sửa [`seed.js`](file:///d:/LAW_WEB/backend/src/db/seed.js): Seed thêm Luật Doanh nghiệp `59/2020/QH14`, `consolidated_html`, quan hệ `replaces` (`59/2020/QH14` → `68/2014/QH13`) và biểu mẫu `law_forms`.
+  - Sửa [`auth.js`](file:///d:/LAW_WEB/backend/src/middlewares/auth.js) & [`aiReviewService.js`](file:///d:/LAW_WEB/backend/src/services/aiReviewService.js): Thêm `optionalAuth` và chia sẻ `registerActiveStream`/`unregisterActiveStream`.
+  - Tạo mới [`aiChatService.js`](file:///d:/LAW_WEB/backend/src/services/aiChatService.js) & [`chatRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/chatRoutes.js): SSE `/api/chat/stream` (`progress`, `reasoning`, `ragLog`, `content`, `finalResponse`), `/api/chat/history`, `/api/chat/:id`, `/api/chat/stop`.
+  - Sửa [`lawRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/lawRoutes.js): Thêm `POST /api/law/citations`.
+  - Tạo mới [`lawTrackingRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/lawTrackingRoutes.js): `/api/law-tracking/` (search, `suggest`, `filters`, `relations`, `html`, `consolidated`, `amends`, `marks`, `guidances`, `forms`).
+  - Sửa [`server.js`](file:///d:/LAW_WEB/backend/src/server.js): Gắn `/api/chat`, `/api/law-tracking`, `GET /api/users/anonymous-id`.
+- **Frontend:**
+  - Tạo mới [`chatApi.ts`](file:///d:/LAW_WEB/frontend/src/api/chatApi.ts) & cập nhật [`lawApi.ts`](file:///d:/LAW_WEB/frontend/src/api/lawApi.ts).
+  - Tạo mới [`FocusLawModal.tsx`](file:///d:/LAW_WEB/frontend/src/components/FocusLawModal.tsx) & [`LawDetailDialog.tsx`](file:///d:/LAW_WEB/frontend/src/components/LawDetailDialog.tsx).
+  - Tạo mới [`ChatPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ChatPage.tsx) (`/`), [`LawSearchPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/LawSearchPage.tsx) (`/tra-cuu-van-ban`), [`LawDetailPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/LawDetailPage.tsx) (`/tra-cuu-van-ban/:id`); xóa `LawsPage.tsx` cũ.
+  - Sửa [`App.tsx`](file:///d:/LAW_WEB/frontend/src/App.tsx) & [`MainLayout.tsx`](file:///d:/LAW_WEB/frontend/src/components/MainLayout.tsx): Định tuyến 3 phân hệ (`/`, `/phan-tich-hop-dong`, `/tra-cuu-van-ban`).
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run db:migrate` → `[Migrate] Applied 003_add_chat_tables.sql`.
+- `npm run db:seed` → `[Seed] Sample law documents, relations & forms ensured.`
+- `node --check` toàn bộ `backend/src/**/*.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 11.76s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`.
+
+---
+
+## Phiên 20 — 2026-12-30 22:23 (Thiết kế lại giao diện Tra cứu văn bản mới theo mẫu)
+
+### 1. Mục tiêu phiên
+- Thiết kế lại `/tra-cuu-van-ban` (`LawSearchPage.tsx`) và mở rộng API `/api/law-tracking/*` theo đúng giao diện mẫu: thanh tìm kiếm toàn chiều ngang, tab `Có ảnh hưởng` / `Toàn bộ văn bản`, khung lọc ngang (`Sắp xếp`, `Hiệu lực`, `Năm ban hành`, pill `Loại văn bản`), danh sách văn bản nhóm theo ngày kèm tóm tắt quan hệ & metadata bên phải, và 2 widget cột phải (`Văn bản luật mới`, `Bị sửa đổi nhiều`).
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`lawTrackingRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/lawTrackingRoutes.js): Thêm lọc `year`, `status=affecting`, `replaces_numbers`, `amends_count`, `total_relations`, `affecting_total` trong `/filters`, và endpoint mới `GET /api/law-tracking/highlights`.
+- **Frontend:**
+  - Sửa [`lawApi.ts`](file:///d:/LAW_WEB/frontend/src/api/lawApi.ts): Thêm `LawTrackingItem`, `year` filter và `getLawHighlightsApi()`.
+  - Sửa [`LawSearchPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/LawSearchPage.tsx): Dựng lại toàn bộ bố cục theo mẫu chuẩn (Search shortcut `/`, Tabs `Có ảnh hưởng`/`Toàn bộ văn bản`, Khung lọc ngang, Danh sách nhóm theo ngày, 2 widget bên phải).
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check "d:\LAW_WEB\backend\src\routes\lawTrackingRoutes.js"` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 12.46s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`.
+
+---
+
+## Phiên 21 — 2026-12-30 22:25 (Thiết kế lại trang Chi tiết văn bản `/tra-cuu-van-ban/:id` theo mẫu)
+
+### 1. Mục tiêu phiên
+- Thiết kế lại `LawDetailPage.tsx` theo đúng bố cục ảnh mẫu: thanh điều hướng trên cùng, khung tờ văn bản chuẩn quốc hiệu/cơ quan ban hành/ô trạng thái góc phải trên, panel `Liên quan` ẩn/hiện bên phải và tính năng `So sánh` hai văn bản.
+
+### 2. Chi tiết thay đổi
+- **Sửa [`LawDetailPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/LawDetailPage.tsx):**
+  - Bố cục header có nút quay lại, số hiệu, tiêu đề, tab `Toàn văn` / `Hợp nhất` / `Biểu mẫu`, và nút toggle panel `Liên quan`.
+  - Trình bày nội dung văn bản dạng tờ văn bản hành chính kèm hộp trạng thái (`Ban hành`, `Hiệu lực`, `Tình trạng`).
+  - Panel `Liên quan` bên phải hiển thị các văn bản tác động/bị tác động kèm 2 nút `So sánh` (mở Dialog đối chiếu song song) và `Mở văn bản`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 11.07s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`.
+
+---
+
+## Phiên 22 — 2026-12-30 22:29 (Bổ sung Upload file luật mới & tự động gắn quan hệ thay thế trên Admin Dashboard)
+
+### 1. Mục tiêu phiên
+- Cho phép Admin kéo thả file luật (`.doc`, `.docx`, `.pdf`, `.txt`, `.html`) trực tiếp trên tab **Kho Luật** của Admin Dashboard, chọn loại văn bản, ngày hiệu lực và số hiệu văn bản bị thay thế.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`upload.js`](file:///d:/LAW_WEB/backend/src/middlewares/upload.js): Thêm `uploadLawFile` hỗ trợ `.doc`, `.docx`, `.pdf`, `.txt`, `.html`, `.htm` (tối đa `MAX_UPLOAD_MB`).
+  - Sửa [`lawRagService.js`](file:///d:/LAW_WEB/backend/src/services/lawRagService.js): Hỗ trợ `replaces_number` trong `ingestLawDocument` (tự động ghi `law_relations` `replaces` và chuyển văn bản cũ sang `eff_status = 0`).
+  - Sửa [`adminRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/adminRoutes.js): Route `POST /api/admin/laws/upload` nhận `multipart/form-data`, tự động trích xuất text từ `.pdf`, `.docx`, `.txt`, `.html`.
+- **Frontend:**
+  - Sửa [`adminApi.ts`](file:///d:/LAW_WEB/frontend/src/api/adminApi.ts): Hỗ trợ gửi `FormData` khi upload file luật.
+  - Sửa [`AdminDashboardPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/AdminDashboardPage.tsx): Bổ sung `FileUpload`, `Loại văn bản`, `Cơ quan ban hành`, `Ngày có hiệu lực`, và `Thay thế văn bản số hiệu`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check` cho `upload.js`, `lawRagService.js`, `adminRoutes.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.49s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`.
+
+---
+
+## Phiên 23 — 2026-12-30 22:32 (Bổ sung Gemini OCR cho PDF scan & xử lý `.doc` khi upload luật/hợp đồng)
+
+### 1. Mục tiêu phiên
+- Khắc phục lỗi không trích xuất được văn bản khi file luật (hoặc hợp đồng) là PDF dạng ảnh scan hoặc file `.doc` cũ, đồng thời trả về thông báo lỗi chi tiết theo từng định dạng.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Sửa [`documentService.js`](file:///d:/LAW_WEB/backend/src/services/documentService.js):** Thêm `ocrPdfWithGemini(pdfPath)` dùng cấu hình Gemini (từ DB hoặc `.env`) tự động OCR PDF scan (<= 20 MB) khi text layer < 50 ký tự.
+- **Sửa [`adminRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/adminRoutes.js):** Cập nhật `POST /api/admin/laws/upload` dùng `ocrPdfWithGemini` cho PDF scan, `convertDocToPdf` cho `.doc`, và trả lỗi rõ ràng nếu thiếu Gemini key hoặc LibreOffice.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check` cho `documentService.js` & `adminRoutes.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 12.28s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`.
+
+---
+
+## Phiên 24 — 2026-12-30 22:34 (Thêm chức năng Tạo tài khoản trực tiếp trên Admin Dashboard)
+
+### 1. Mục tiêu phiên
+- Bổ sung nút `+ Thêm tài khoản` và popup tạo tài khoản mới trên tab **Người dùng** của Admin Dashboard kèm kiểm tra phân cấp `super > admin > user`.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`adminService.js`](file:///d:/LAW_WEB/backend/src/services/adminService.js): Thêm `createUserByAdmin` (hash mật khẩu bằng `bcryptjs`, kiểm tra trùng email, chặn `admin` tạo tài khoản `super`).
+  - Sửa [`adminRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/adminRoutes.js): Thêm endpoint `POST /api/admin/users`.
+- **Frontend:**
+  - Sửa [`adminApi.ts`](file:///d:/LAW_WEB/frontend/src/api/adminApi.ts): Thêm `createAdminUserApi`.
+  - Sửa [`AdminDashboardPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/AdminDashboardPage.tsx): Thêm nút `+ Thêm tài khoản` và `Dialog` nhập `Họ và tên`, `Email`, `Mật khẩu`, `Quyền tài khoản` (`Select`).
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check` cho `adminService.js` & `adminRoutes.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.53s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`.
+
+---
+
+## Phiên 25 — 2026-12-30 22:36 (Đổi giao diện trang Tra cứu văn bản `/tra-cuu-van-ban` sang bố cục mới)
+
+### 1. Mục tiêu phiên
+- Làm mới giao diện trang `/tra-cuu-van-ban` theo phong cách riêng (Hero Banner + Sidebar bộ lọc & widget bên trái + Danh sách thẻ nổi viền màu theo hiệu lực bên phải), giữ nguyên toàn bộ thông tin văn bản và chức năng lọc/tìm kiếm.
+
+### 2. Chi tiết thay đổi
+- **Sửa [`LawSearchPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/LawSearchPage.tsx):**
+  - Thêm Hero Banner tích hợp thanh tìm kiếm (`/`), badge thống kê tổng số & số văn bản có liên kết.
+  - Chuyển bộ lọc (`Sắp xếp`, `Hiệu lực`, `Năm ban hành`, `Loại văn bản`) và 2 widget (`Văn bản luật mới`, `Bị sửa đổi nhiều`) sang cột trái (`4` cột), kèm nút `Đặt lại` bộ lọc.
+  - Hiển thị danh sách văn bản ở cột phải (`8` cột) dưới dạng từng thẻ Card tách biệt có viền trái phân biệt trạng thái hiệu lực (`emerald` / `amber` / `rose`), đầy đủ thông tin `Ban hành`, `Hiệu lực`, `Ảnh hưởng`, quan hệ `Thay thế`/`Sửa đổi` và nút `Xem văn bản` / `Văn bản liên quan`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 11.29s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`.
+
+---
+
+## Phiên 26 — 2026-12-30 22:39 (Đổi tiêu đề `Bị sửa đổi nhiều` thành `Văn bản có nhiều thay đổi`)
+
+### 1. Mục tiêu phiên
+- Đổi nhãn widget và tùy chọn sắp xếp `Bị sửa đổi nhiều` sang tên dễ hiểu hơn (`Văn bản có nhiều thay đổi` / `Có nhiều thay đổi nhất`).
+
+### 2. Chi tiết thay đổi
+- **Sửa [`LawSearchPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/LawSearchPage.tsx):** Cập nhật tiêu đề widget thành `Văn bản có nhiều thay đổi` và tùy chọn sắp xếp thành `Có nhiều thay đổi nhất`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 10.48s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`.
+
+---
+
+## Phiên 27 — 2026-12-30 22:40 (Bổ sung Phân trang đầy đủ cho Tra cứu văn bản & Kho Luật Admin)
+
+### 1. Mục tiêu phiên
+- Thêm phân trang hiển thị rõ ràng kèm chọn số lượng hiển thị mỗi trang (`10 / 20 / 50`) cho cả `/tra-cuu-van-ban` và tab **Kho Luật** trên Admin Dashboard.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Sửa [`LawSearchPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/LawSearchPage.tsx):** Đặt `pageSize` mặc định `10`, hiển thị thanh `Pagination` với `pageSizeOptions={[10, 20, 50]}` và `onPageSizeChange`, tự cuộn lên đầu trang khi chuyển trang.
+- **Sửa [`AdminDashboardPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/AdminDashboardPage.tsx):** Dùng `usePagination(laws, 10)` và component `Pagination` của `@mtdd/ui` cho danh sách văn bản ở tab **Kho Luật**.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 11.64s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`.
+
+---
+
+## Phiên 28 — 2026-12-30 22:43 (Khởi tạo Git, Push toàn bộ source lên GitHub & Bổ sung Rule tự động Push)
+
+### 1. Mục tiêu phiên
+- Khởi tạo Git repository tại `d:\LAW_WEB`, kết nối remote `https://github.com/minhthanhhlht/law_web.git`, đẩy toàn bộ source code lên nhánh `main`.
+- Bổ sung quy tắc tự động commit & push code mới nhất sau bất kỳ chỉnh sửa nào vào `AGENTS.md`.
+
+### 2. Chi tiết thay đổi
+- **Sửa [`AGENTS.md`](file:///d:/LAW_WEB/AGENTS.md):** Thêm quy tắc tại mục 5 về việc tự động `git add -A`, `git commit` và `git push origin main` sau mọi chỉnh sửa.
+- **Khởi tạo Git:** `git init -b main`, gắn remote `origin https://github.com/minhthanhhlht/law_web.git` (loại trừ `.env`, `node_modules`, `dist`, `backend/storage` qua `.gitignore`).

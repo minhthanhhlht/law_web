@@ -1,0 +1,148 @@
+import { useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { PanelLeftClose, PanelLeftOpen, Shield } from 'lucide-react';
+import { AppShell, Badge, Button, ThemeToggle, type NavItem } from '@mtdd/ui';
+import { useAuth } from '../contexts/AuthContext';
+import { isAdminRole } from '../types/auth';
+import {
+  getAdminDomainOrigin,
+  getMainDomainOrigin,
+  isAdminSubdomain,
+} from '../utils/subdomain';
+
+export function MainLayout({ children }: { children: React.ReactNode }) {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [collapsed, setCollapsed] = useState(false);
+  const adminMode = isAdminSubdomain();
+
+  const navItems: NavItem[] = adminMode
+    ? [
+        {
+          id: 'admin',
+          label: 'Admin Dashboard',
+          badge: <Badge tone="primary">Admin</Badge>,
+          active: location.pathname === '/' || location.pathname.startsWith('/admin'),
+          onClick: () => navigate('/'),
+        },
+        {
+          id: 'laws',
+          label: 'Kho Luật',
+          active: location.pathname.startsWith('/tra-cuu-van-ban'),
+          onClick: () => navigate('/tra-cuu-van-ban'),
+        },
+        {
+          id: 'open-user-app',
+          label: 'Trang chủ',
+          onClick: () => {
+            window.open(getMainDomainOrigin(), '_blank', 'noopener,noreferrer');
+          },
+        },
+      ]
+    : [
+        {
+          id: 'chat',
+          label: 'Hỏi đáp pháp lý',
+          active: location.pathname === '/',
+          onClick: () => navigate('/'),
+        },
+        {
+          id: 'review',
+          label: 'Rà soát hợp đồng',
+          active:
+            location.pathname.startsWith('/phan-tich-hop-dong') ||
+            location.pathname.startsWith('/review'),
+          onClick: () => navigate('/phan-tich-hop-dong'),
+        },
+        {
+          id: 'laws',
+          label: 'Tra cứu văn bản',
+          active: location.pathname.startsWith('/tra-cuu-van-ban'),
+          onClick: () => navigate('/tra-cuu-van-ban'),
+        },
+      ];
+
+  return (
+    <AppShell
+      wide
+      collapsed={collapsed}
+      brand={
+        <div className="flex items-center gap-2 font-bold tracking-tight">
+          <span>{collapsed ? 'LW' : 'LAW_WEB'}</span>
+          {!collapsed && (
+            <Badge tone={adminMode ? 'primary' : 'info'}>
+              {adminMode ? 'ADMIN' : 'AI'}
+            </Badge>
+          )}
+        </div>
+      }
+      navItems={navItems}
+      sidebarFooter={
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-full justify-start gap-2"
+          onClick={() => setCollapsed((prev) => !prev)}
+          title={collapsed ? 'Mở rộng sidebar' : 'Thu gọn sidebar'}
+        >
+          {collapsed ? (
+            <PanelLeftOpen className="h-4 w-4 shrink-0" />
+          ) : (
+            <PanelLeftClose className="h-4 w-4 shrink-0" />
+          )}
+          {!collapsed && <span>Thu gọn sidebar</span>}
+        </Button>
+      }
+      topbarLeft={
+        <div className="text-sm font-medium opacity-80">
+          {location.pathname.startsWith('/tra-cuu-van-ban')
+            ? 'Tra cứu Văn bản Pháp luật'
+            : location.pathname.startsWith('/phan-tich-hop-dong')
+            ? 'Phân tích & Rà soát Hợp đồng'
+            : adminMode
+            ? 'Bảng điều khiển Quản trị'
+            : 'Trợ lý Hỏi đáp Pháp lý AI'}
+        </div>
+      }
+      topbarRight={
+        <div className="flex items-center gap-3">
+          {!adminMode && isAdminRole(user?.role) && (
+            <Button
+              variant="soft"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => {
+                window.open(getAdminDomainOrigin(), '_blank', 'noopener,noreferrer');
+              }}
+            >
+              <Shield className="h-4 w-4" />
+              <span className="hidden sm:inline">Admin Dashboard</span>
+            </Button>
+          )}
+          {user && (
+            <div className="hidden sm:flex items-center gap-2 text-sm">
+              <span className="font-medium">{user.name}</span>
+              <Badge tone={user.role === 'super' ? 'primary' : user.role === 'admin' ? 'info' : 'slate'}>
+                {user.role.toUpperCase()}
+              </Badge>
+            </div>
+          )}
+          <ThemeToggle />
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              logout();
+              navigate('/login', { replace: true });
+            }}
+          >
+            Đăng xuất
+          </Button>
+        </div>
+      }
+    >
+      {children}
+    </AppShell>
+  );
+}

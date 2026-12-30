@@ -1,0 +1,79 @@
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { query } from '../config/db.js';
+import { env } from '../config/env.js';
+
+function signToken(user) {
+  return jwt.sign(
+    { sub: user.id, email: user.email, role: user.role },
+    env.jwtSecret,
+    { expiresIn: env.jwtExpiresIn }
+  );
+}
+
+function sanitizeUser(row) {
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    role: row.role,
+    is_active: row.is_active,
+    is_premium: row.is_premium,
+    balance_xu: Number(row.balance_xu || 0),
+    created_at: row.created_at,
+  };
+}
+
+export async function registerUser({ email, password, name }) {
+  const normalizedEmail = email.trim().toLowerCase();
+  const existing = await query('SELECT id FROM users WHERE email = $1', [normalizedEmail]);
+  if (existing.rowCount > 0) {
+    const err = new Error('Email already registered');
+    err.status = 409;
+    throw err;
+  }
+
+  const passwordHash = await bcrypt.hash(password, 10);
+  const result = await query(
+    `INSERT INTO users (email, password_hash, name, role)
+     VALUES ($1, $2, $3, 'user')
+     RETURNING id, email, name, role, is_active, is_premium, balance_xu, created_at`,
+    [normalizedEmail, passwordHash, name.trim()]
+  );
+
+  const user = sanitizeUser(result.rows[0]);
+  return { user, token: signToken(user) };
+}
+
+export async function loginUser({ email, password }) {
+  const normalizedEmail = email.trim().toLowerCase();
+  const result = await query(
+    `SELECT id, email, password_hash, name, role, is_active, is_premium, balance_xu, created_at
+     FROM users
+     WHERE email = $1`,
+    [normalizedEmail]
+  );
+
+  if (result.rowCount === 0) {
+    const err = new Error('Invalid email or password');
+    err.status = 401;
+    throw err;
+  }
+
+  const row = result.rows[0];
+  if (!row.is_active) {
+    const err = new Error('Account is disabled');
+    err.status = 403;
+    throw err;
+  }
+
+  const isMatch = await bcrypt.compare(password, row.password_hash);
+  if (!isMatch) {
+    const err = new Error('Invalid email or password');
+    err.status = 401;
+    throw err;
+  }
+
+  const user = sanitizeUser(row);
+  return { user, token: signToken(user) };
+}

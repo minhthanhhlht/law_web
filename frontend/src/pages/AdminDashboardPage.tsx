@@ -1,0 +1,662 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Dialog,
+  Field,
+  FileUpload,
+  Input,
+  PageHeader,
+  Pagination,
+  Select,
+  StatCard,
+  Switch,
+  Tabs,
+  Textarea,
+  usePagination,
+  useToast,
+} from '@mtdd/ui';
+import {
+  createAdminUserApi,
+  getAdminLawsApi,
+  getAdminUsersApi,
+  getAiSettingsApi,
+  testAiSettingApi,
+  updateAdminUserApi,
+  updateAiSettingApi,
+  uploadAdminLawApi,
+  type AiProviderConfig,
+  type AiProviderName,
+  type LawDocumentItem,
+} from '../api/adminApi';
+import { useAuth } from '../contexts/AuthContext';
+import type { AuthUser, UserRole } from '../types/auth';
+
+const PROVIDER_LABELS: Record<AiProviderName, string> = {
+  gemini: 'Google Gemini',
+  claude: 'Anthropic Claude',
+  openai: 'OpenAI GPT',
+};
+
+export function AdminDashboardPage() {
+  const { user: currentUser } = useAuth();
+  const toast = useToast();
+  const [tab, setTab] = useState('ai');
+
+  const [aiItems, setAiItems] = useState<AiProviderConfig[]>([]);
+  const [apiKeys, setApiKeys] = useState<Record<string, string>>({});
+  const [savingProvider, setSavingProvider] = useState<string | null>(null);
+  const [testingProvider, setTestingProvider] = useState<string | null>(null);
+
+  const [users, setUsers] = useState<AuthUser[]>([]);
+  const [createUserOpen, setCreateUserOpen] = useState(false);
+  const [newUserName, setNewUserName] = useState('');
+  const [newUserEmail, setNewUserEmail] = useState('');
+  const [newUserPassword, setNewUserPassword] = useState('');
+  const [newUserRole, setNewUserRole] = useState<UserRole>('user');
+  const [creatingUser, setCreatingUser] = useState(false);
+
+  const [laws, setLaws] = useState<LawDocumentItem[]>([]);
+  const lawPagination = usePagination(laws, 10);
+
+  const [lawRef, setLawRef] = useState('');
+  const [lawNumber, setLawNumber] = useState('');
+  const [lawTitle, setLawTitle] = useState('');
+  const [lawType, setLawType] = useState('Luật');
+  const [lawAgency, setLawAgency] = useState('Quốc hội');
+  const [lawStatus, setLawStatus] = useState('1');
+  const [lawEffectiveFrom, setLawEffectiveFrom] = useState('');
+  const [lawReplacesNumber, setLawReplacesNumber] = useState('');
+  const [lawFiles, setLawFiles] = useState<File[]>([]);
+  const [lawContent, setLawContent] = useState('');
+  const [uploadingLaw, setUploadingLaw] = useState(false);
+
+  async function loadAll() {
+    try {
+      const [aiRes, usersRes, lawsRes] = await Promise.all([
+        getAiSettingsApi(),
+        getAdminUsersApi(),
+        getAdminLawsApi(),
+      ]);
+      setAiItems(aiRes.items);
+      setUsers(usersRes.items);
+      setLaws(lawsRes.items);
+    } catch (err) {
+      toast.error('Lỗi tải dữ liệu Admin', err instanceof Error ? err.message : 'Thất bại');
+    }
+  }
+
+  useEffect(() => {
+    loadAll();
+  }, []);
+
+  function updateLocalAi(provider: AiProviderName, patch: Partial<AiProviderConfig>) {
+    setAiItems((prev) =>
+      prev.map((item) => {
+        if (item.provider === provider) return { ...item, ...patch };
+        if (patch.is_default) return { ...item, is_default: false };
+        return item;
+      })
+    );
+  }
+
+  async function handleSaveProvider(item: AiProviderConfig) {
+    setSavingProvider(item.provider);
+    try {
+      const res = await updateAiSettingApi(item.provider, {
+        is_default: item.is_default,
+        is_enabled: item.is_enabled,
+        model_basic: item.model_basic,
+        model_advanced: item.model_advanced,
+        temperature: item.temperature,
+        max_tokens: item.max_tokens,
+        ...(apiKeys[item.provider]?.trim() ? { api_key: apiKeys[item.provider].trim() } : {}),
+      });
+      setAiItems((prev) => prev.map((p) => (p.provider === item.provider ? res.item : p)));
+      setApiKeys((prev) => ({ ...prev, [item.provider]: '' }));
+      toast.success('Đã lưu cấu hình AI', `${PROVIDER_LABELS[item.provider]} đã được cập nhật.`);
+    } catch (err) {
+      toast.error('Lỗi lưu cấu hình', err instanceof Error ? err.message : 'Thất bại');
+    } finally {
+      setSavingProvider(null);
+    }
+  }
+
+  async function handleTestProvider(provider: AiProviderName) {
+    setTestingProvider(provider);
+    try {
+      const res = await testAiSettingApi(provider);
+      toast.success('Kết nối thành công', `${PROVIDER_LABELS[provider]}: ${res.sample || 'OK'}`);
+    } catch (err) {
+      toast.error('Kết nối thất bại', err instanceof Error ? err.message : 'Kiểm tra lại API Key');
+    } finally {
+      setTestingProvider(null);
+    }
+  }
+
+  async function handleChangeUserRole(u: AuthUser, nextRole: UserRole) {
+    if (u.role === nextRole) return;
+    try {
+      const res = await updateAdminUserApi(u.id, { role: nextRole });
+      setUsers((prev) => prev.map((x) => (x.id === u.id ? res.user : x)));
+      toast.success('Đã cập nhật quyền', `${u.email} → ${nextRole.toUpperCase()}`);
+    } catch (err) {
+      toast.error('Lỗi cập nhật', err instanceof Error ? err.message : 'Thất bại');
+    }
+  }
+
+  async function handleCreateUser(e: FormEvent) {
+    e.preventDefault();
+    setCreatingUser(true);
+    try {
+      const res = await createAdminUserApi({
+        name: newUserName,
+        email: newUserEmail,
+        password: newUserPassword,
+        role: newUserRole,
+      });
+      setUsers((prev) => [res.user, ...prev]);
+      setCreateUserOpen(false);
+      setNewUserName('');
+      setNewUserEmail('');
+      setNewUserPassword('');
+      setNewUserRole('user');
+      toast.success('Đã tạo tài khoản', `${res.user.email} (${res.user.role.toUpperCase()})`);
+    } catch (err) {
+      toast.error('Lỗi tạo tài khoản', err instanceof Error ? err.message : 'Thất bại');
+    } finally {
+      setCreatingUser(false);
+    }
+  }
+
+  async function handleToggleUserActive(u: AuthUser) {
+    try {
+      const res = await updateAdminUserApi(u.id, { is_active: !u.is_active });
+      setUsers((prev) => prev.map((x) => (x.id === u.id ? res.user : x)));
+      toast.success('Đã cập nhật trạng thái', `${u.email}: ${res.user.is_active ? 'Hoạt động' : 'Đã khóa'}`);
+    } catch (err) {
+      toast.error('Lỗi cập nhật', err instanceof Error ? err.message : 'Thất bại');
+    }
+  }
+
+  async function handleLawSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (lawFiles.length === 0 && lawContent.trim().length < 10) {
+      toast.error('Thiếu nội dung', 'Vui lòng tải lên file luật hoặc dán nội dung văn bản.');
+      return;
+    }
+    setUploadingLaw(true);
+    try {
+      await uploadAdminLawApi({
+        ref: lawRef,
+        number: lawNumber,
+        title: lawTitle,
+        type: lawType,
+        agency: lawAgency,
+        eff_status: Number(lawStatus),
+        effective_from: lawEffectiveFrom || undefined,
+        replaces_number: lawReplacesNumber || undefined,
+        content_text: lawContent,
+        file: lawFiles[0] || null,
+      });
+      setLawRef('');
+      setLawNumber('');
+      setLawTitle('');
+      setLawEffectiveFrom('');
+      setLawReplacesNumber('');
+      setLawFiles([]);
+      setLawContent('');
+      const lawsRes = await getAdminLawsApi();
+      setLaws(lawsRes.items);
+      toast.success('Đã nạp văn bản luật', 'Kho luật đã được cập nhật và đánh chỉ mục.');
+    } catch (err) {
+      toast.error('Lỗi nạp luật', err instanceof Error ? err.message : 'Thất bại');
+    } finally {
+      setUploadingLaw(false);
+    }
+  }
+
+  const enabledCount = aiItems.filter((i) => i.is_enabled).length;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Admin Dashboard"
+        description="Cấu hình Multi-AI Provider (Gemini, Claude, OpenAI), Kho văn bản pháp luật và Tài khoản người dùng."
+      />
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <StatCard
+          label="AI Providers đang bật"
+          value={`${enabledCount} / ${aiItems.length}`}
+          delta="Gemini / Claude / OpenAI"
+          deltaTone="positive"
+        />
+        <StatCard label="Văn bản trong Kho Luật" value={String(laws.length)} delta="Full-text RAG" deltaTone="neutral" />
+        <StatCard label="Tổng tài khoản" value={String(users.length)} delta="RBAC Admin & User" deltaTone="neutral" />
+      </div>
+
+      <Tabs
+        value={tab}
+        onChange={setTab}
+        items={[
+          { value: 'ai', label: 'Cấu hình AI (Gemini / Claude / OpenAI)' },
+          { value: 'laws', label: 'Kho Luật' },
+          { value: 'users', label: 'Người dùng' },
+        ]}
+      />
+
+      {tab === 'ai' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {aiItems.map((item) => (
+            <Card key={item.provider}>
+              <CardHeader>
+                <div className="flex items-center justify-between gap-2">
+                  <CardTitle>{PROVIDER_LABELS[item.provider]}</CardTitle>
+                  <div className="flex items-center gap-1.5">
+                    {item.is_default && <Badge tone="primary">Mặc định</Badge>}
+                    <Badge tone={item.has_api_key ? 'success' : 'warning'}>
+                      {item.has_api_key ? 'Đã có Key' : 'Chưa có Key'}
+                    </Badge>
+                  </div>
+                </div>
+                <CardDescription>Mã hóa AES-256-GCM khi lưu DB</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <Switch
+                    checked={item.is_enabled}
+                    onChange={(checked) => updateLocalAi(item.provider, { is_enabled: checked })}
+                    label="Kích hoạt"
+                  />
+                  <Switch
+                    checked={item.is_default}
+                    onChange={(checked) => updateLocalAi(item.provider, { is_default: checked })}
+                    label="Mặc định"
+                  />
+                </div>
+
+                <Field label="API Key (để trống nếu giữ nguyên)">
+                  <Input
+                    type="password"
+                    placeholder={item.has_api_key ? '••••••••••••' : 'Nhập API Key mới'}
+                    value={apiKeys[item.provider] || ''}
+                    onChange={(e) =>
+                      setApiKeys((prev) => ({ ...prev, [item.provider]: e.target.value }))
+                    }
+                  />
+                </Field>
+
+                <Field label="Model Cơ bản (Basic)">
+                  <Input
+                    value={item.model_basic}
+                    onChange={(e) => updateLocalAi(item.provider, { model_basic: e.target.value })}
+                  />
+                </Field>
+
+                <Field label="Model Nâng cao (Advanced)">
+                  <Input
+                    value={item.model_advanced}
+                    onChange={(e) =>
+                      updateLocalAi(item.provider, { model_advanced: e.target.value })
+                    }
+                  />
+                </Field>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <Field label="Temperature">
+                    <Input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      max="2"
+                      value={String(item.temperature)}
+                      onChange={(e) =>
+                        updateLocalAi(item.provider, { temperature: Number(e.target.value) })
+                      }
+                    />
+                  </Field>
+                  <Field label="Max Tokens">
+                    <Input
+                      type="number"
+                      step="512"
+                      min="256"
+                      value={String(item.max_tokens)}
+                      onChange={(e) =>
+                        updateLocalAi(item.provider, { max_tokens: Number(e.target.value) })
+                      }
+                    />
+                  </Field>
+                </div>
+
+                <div className="flex items-center gap-2 pt-2">
+                  <Button
+                    className="flex-1"
+                    loading={savingProvider === item.provider}
+                    onClick={() => handleSaveProvider(item)}
+                  >
+                    Lưu cấu hình
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    loading={testingProvider === item.provider}
+                    onClick={() => handleTestProvider(item.provider)}
+                  >
+                    Test
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {tab === 'laws' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Nạp văn bản pháp luật mới</CardTitle>
+              <CardDescription>Kéo thả file (.doc, .docx, .pdf, .txt, .html) hoặc dán nội dung để tự động tách Điều/Khoản</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleLawSubmit} className="space-y-3">
+                <FileUpload
+                  files={lawFiles}
+                  onChange={(nextFiles) => {
+                    setLawFiles(nextFiles);
+                    if (nextFiles[0] && !lawTitle) {
+                      const base = nextFiles[0].name.replace(/\.[^.]+$/, '');
+                      setLawTitle(base);
+                      if (!lawRef) {
+                        setLawRef(base.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
+                      }
+                    }
+                  }}
+                  accept=".doc,.docx,.pdf,.txt,.html,.htm"
+                  maxSizeMb={100}
+                  label="Kéo thả file văn bản luật tại đây"
+                  hint="Hỗ trợ .docx, .pdf, .txt, .html (tối đa 100 MB)"
+                />
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Mã định danh (ref)" required>
+                    <Input
+                      placeholder="vd: 59-2020-qh14"
+                      value={lawRef}
+                      onChange={(e) => setLawRef(e.target.value)}
+                      required
+                    />
+                  </Field>
+                  <Field label="Số hiệu văn bản" required>
+                    <Input
+                      placeholder="vd: 59/2020/QH14"
+                      value={lawNumber}
+                      onChange={(e) => setLawNumber(e.target.value)}
+                      required
+                    />
+                  </Field>
+                </div>
+                <Field label="Tên văn bản" required>
+                  <Input
+                    placeholder="Luật Doanh nghiệp 2020"
+                    value={lawTitle}
+                    onChange={(e) => setLawTitle(e.target.value)}
+                    required
+                  />
+                </Field>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Loại văn bản">
+                    <Select
+                      value={lawType}
+                      onChange={setLawType}
+                      options={[
+                        { value: 'Luật', label: 'Luật' },
+                        { value: 'Bộ luật', label: 'Bộ luật' },
+                        { value: 'Nghị định', label: 'Nghị định' },
+                        { value: 'Thông tư', label: 'Thông tư' },
+                        { value: 'Quyết định', label: 'Quyết định' },
+                        { value: 'Nghị quyết', label: 'Nghị quyết' },
+                      ]}
+                    />
+                  </Field>
+                  <Field label="Cơ quan ban hành">
+                    <Input
+                      value={lawAgency}
+                      onChange={(e) => setLawAgency(e.target.value)}
+                      placeholder="Quốc hội / Chính phủ / Bộ..."
+                    />
+                  </Field>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Trạng thái hiệu lực">
+                    <Select
+                      value={lawStatus}
+                      onChange={setLawStatus}
+                      options={[
+                        { value: '1', label: 'Còn hiệu lực' },
+                        { value: '0', label: 'Hết hiệu lực' },
+                        { value: '2', label: 'Chưa có hiệu lực' },
+                      ]}
+                    />
+                  </Field>
+                  <Field label="Ngày có hiệu lực">
+                    <Input
+                      type="date"
+                      value={lawEffectiveFrom}
+                      onChange={(e) => setLawEffectiveFrom(e.target.value)}
+                    />
+                  </Field>
+                </div>
+                <Field label="Thay thế văn bản số hiệu (tùy chọn)">
+                  <Input
+                    placeholder="vd: 68/2014/QH13"
+                    value={lawReplacesNumber}
+                    onChange={(e) => setLawReplacesNumber(e.target.value)}
+                  />
+                </Field>
+                <Field label="Hoặc dán nội dung văn bản (tùy chọn nếu đã tải file)">
+                  <Textarea
+                    rows={4}
+                    placeholder="Điều 1. Phạm vi điều chỉnh..."
+                    value={lawContent}
+                    onChange={(e) => setLawContent(e.target.value)}
+                  />
+                </Field>
+                <Button type="submit" loading={uploadingLaw}>
+                  Nạp vào Kho Luật
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Danh sách văn bản ({laws.length})</CardTitle>
+              <CardDescription>Kho dữ liệu pháp luật phục vụ tra cứu RAG</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="space-y-2 max-h-[520px] overflow-y-auto">
+                {lawPagination.pagedItems.map((law) => (
+                  <div key={law.id} className="rounded-lg border p-3 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-medium text-sm truncate">{law.title}</div>
+                      <div className="text-xs opacity-70">{law.number} · {law.agency}</div>
+                    </div>
+                    <Badge tone={law.eff_status === 1 ? 'success' : law.eff_status === 0 ? 'danger' : 'warning'}>
+                      {law.eff_status === 1 ? 'Còn hiệu lực' : law.eff_status === 0 ? 'Hết hiệu lực' : 'Sắp hiệu lực'}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+              {laws.length > 0 && (
+                <Pagination
+                  page={lawPagination.page}
+                  totalPages={lawPagination.totalPages}
+                  totalItems={lawPagination.totalItems}
+                  pageSize={lawPagination.pageSize}
+                  pageSizeOptions={[10, 20, 50]}
+                  onPageSizeChange={lawPagination.setPageSize}
+                  onChange={lawPagination.setPage}
+                />
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {tab === 'users' && (
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div>
+                <CardTitle>Quản lý tài khoản ({users.length})</CardTitle>
+                <CardDescription>
+                  Phân cấp: Super &gt; Admin &gt; User. Tài khoản dưới cấp Super không thể chỉnh sửa tài khoản Super và không thể tự hạ quyền chính mình.
+                </CardDescription>
+              </div>
+              <Button onClick={() => setCreateUserOpen(true)}>+ Thêm tài khoản</Button>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {users.map((u) => {
+              const isSelf = u.id === currentUser?.id;
+              const isProtectedSuper = u.role === 'super' && currentUser?.role !== 'super';
+              const canEdit = !isSelf && !isProtectedSuper;
+              const roleOptions =
+                currentUser?.role === 'super'
+                  ? [
+                      { value: 'super', label: 'SUPER' },
+                      { value: 'admin', label: 'ADMIN' },
+                      { value: 'user', label: 'USER' },
+                    ]
+                  : [
+                      { value: 'admin', label: 'ADMIN' },
+                      { value: 'user', label: 'USER' },
+                    ];
+
+              return (
+                <div
+                  key={u.id}
+                  className="rounded-lg border p-3 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div>
+                    <div className="font-medium text-sm">
+                      {u.name} <span className="opacity-60">({u.email})</span>
+                    </div>
+                    <div className="flex items-center gap-2 mt-1">
+                      <Badge
+                        tone={
+                          u.role === 'super' ? 'primary' : u.role === 'admin' ? 'info' : 'slate'
+                        }
+                      >
+                        {u.role.toUpperCase()}
+                      </Badge>
+                      <Badge tone={u.is_active ? 'success' : 'danger'}>
+                        {u.is_active ? 'Đang hoạt động' : 'Đã khóa'}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {isSelf ? (
+                      <Badge tone="slate">Tài khoản hiện tại</Badge>
+                    ) : isProtectedSuper ? (
+                      <Badge tone="primary">Super được bảo vệ</Badge>
+                    ) : (
+                      <>
+                        <div className="w-32">
+                          <Select
+                            value={u.role}
+                            disabled={!canEdit}
+                            onChange={(val) => handleChangeUserRole(u, val as UserRole)}
+                            options={roleOptions}
+                          />
+                        </div>
+                        <Button
+                          size="sm"
+                          variant={u.is_active ? 'danger' : 'soft'}
+                          disabled={!canEdit}
+                          onClick={() => handleToggleUserActive(u)}
+                        >
+                          {u.is_active ? 'Khóa' : 'Mở khóa'}
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+      )}
+
+      <Dialog
+        open={createUserOpen}
+        onClose={() => setCreateUserOpen(false)}
+        title="Thêm tài khoản mới"
+        description="Tạo tài khoản User, Admin hoặc Super (tùy theo cấp quyền của bạn)"
+        size="sm"
+      >
+        <form onSubmit={handleCreateUser} className="space-y-3">
+          <Field label="Họ và tên" required>
+            <Input
+              placeholder="Nguyễn Văn A"
+              value={newUserName}
+              onChange={(e) => setNewUserName(e.target.value)}
+              required
+              minLength={2}
+            />
+          </Field>
+          <Field label="Email" required>
+            <Input
+              type="email"
+              placeholder="user@company.com"
+              value={newUserEmail}
+              onChange={(e) => setNewUserEmail(e.target.value)}
+              required
+            />
+          </Field>
+          <Field label="Mật khẩu" required>
+            <Input
+              type="password"
+              placeholder="Tối thiểu 6 ký tự"
+              value={newUserPassword}
+              onChange={(e) => setNewUserPassword(e.target.value)}
+              required
+              minLength={6}
+            />
+          </Field>
+          <Field label="Quyền tài khoản">
+            <Select
+              value={newUserRole}
+              onChange={(val) => setNewUserRole(val as UserRole)}
+              options={
+                currentUser?.role === 'super'
+                  ? [
+                      { value: 'user', label: 'USER' },
+                      { value: 'admin', label: 'ADMIN' },
+                      { value: 'super', label: 'SUPER' },
+                    ]
+                  : [
+                      { value: 'user', label: 'USER' },
+                      { value: 'admin', label: 'ADMIN' },
+                    ]
+              }
+            />
+          </Field>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="ghost" onClick={() => setCreateUserOpen(false)}>
+              Hủy
+            </Button>
+            <Button type="submit" loading={creatingUser}>
+              Tạo tài khoản
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </div>
+  );
+}

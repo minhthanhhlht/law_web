@@ -1,0 +1,177 @@
+import { useState } from 'react';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Field,
+  Textarea,
+} from '@mtdd/ui';
+import type { FindingItem, ProposedEdit } from '../types/review';
+
+interface FindingCardProps {
+  finding: FindingItem;
+  readOnly?: boolean;
+  isActive?: boolean;
+  onLocate?: (finding: FindingItem) => void;
+  onSaveProposal?: (itemIndex: number, edits: ProposedEdit[]) => Promise<void>;
+}
+
+export function FindingCard({
+  finding,
+  readOnly = false,
+  isActive = false,
+  onLocate,
+  onSaveProposal,
+}: FindingCardProps) {
+  const [editingIdx, setEditingIdx] = useState<number | null>(null);
+  const [draftEdit, setDraftEdit] = useState<ProposedEdit>({
+    van_ban_goc: '',
+    van_ban_moi: '',
+    ly_do: '',
+  });
+  const [saving, setSaving] = useState(false);
+
+  const tone =
+    finding.muc_do === 'Nguy hiểm'
+      ? 'danger'
+      : finding.muc_do === 'Cảnh báo'
+      ? 'warning'
+      : 'success';
+
+  async function handleSave(idx: number) {
+    if (!onSaveProposal) return;
+    setSaving(true);
+    try {
+      const next = finding.de_xuat_sua.map((item, i) => (i === idx ? draftEdit : item));
+      await onSaveProposal(finding.item_index, next);
+      setEditingIdx(null);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete(idx: number) {
+    if (!onSaveProposal) return;
+    setSaving(true);
+    try {
+      const next = finding.de_xuat_sua.filter((_, i) => i !== idx);
+      await onSaveProposal(finding.item_index, next);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card className={isActive ? 'ring-2 ring-blue-500' : undefined}>
+      <CardHeader>
+        <div className="flex items-start justify-between gap-2">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Badge tone={tone}>{finding.muc_do}</Badge>
+              {finding.bo_phan && (
+                <span className="text-xs font-medium opacity-70">{finding.bo_phan}</span>
+              )}
+            </div>
+            <CardTitle className="text-base">{finding.tieu_de}</CardTitle>
+          </div>
+          {finding.location?.length > 0 && onLocate && (
+            <Button size="sm" variant="soft" onClick={() => onLocate(finding)}>
+              Xem vị trí (Tr.{finding.location[0].page || 1})
+            </Button>
+          )}
+        </div>
+      </CardHeader>
+
+      <CardContent className="space-y-3 text-sm">
+        <p className="whitespace-pre-wrap leading-relaxed">{finding.noi_dung_phan_tich}</p>
+
+        {finding.de_xuat_sua?.length > 0 && (
+          <div className="space-y-2 pt-1">
+            <div className="text-xs font-semibold uppercase tracking-wide opacity-70">
+              Đề xuất chỉnh sửa
+            </div>
+            {finding.de_xuat_sua.map((edit, idx) =>
+              editingIdx === idx ? (
+                <div key={idx} className="rounded-lg border p-3 space-y-2 bg-black/5 dark:bg-white/5">
+                  <Field label="Văn bản gốc">
+                    <Textarea
+                      rows={2}
+                      value={draftEdit.van_ban_goc}
+                      onChange={(e) =>
+                        setDraftEdit((d) => ({ ...d, van_ban_goc: e.target.value }))
+                      }
+                    />
+                  </Field>
+                  <Field label="Đề xuất mới">
+                    <Textarea
+                      rows={2}
+                      value={draftEdit.van_ban_moi}
+                      onChange={(e) =>
+                        setDraftEdit((d) => ({ ...d, van_ban_moi: e.target.value }))
+                      }
+                    />
+                  </Field>
+                  <Field label="Lý do">
+                    <Textarea
+                      rows={2}
+                      value={draftEdit.ly_do}
+                      onChange={(e) => setDraftEdit((d) => ({ ...d, ly_do: e.target.value }))}
+                    />
+                  </Field>
+                  <div className="flex justify-end gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => setEditingIdx(null)}>
+                      Hủy
+                    </Button>
+                    <Button size="sm" loading={saving} onClick={() => handleSave(idx)}>
+                      Lưu đề xuất
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div key={idx} className="rounded-lg border p-2.5 space-y-1.5 text-xs">
+                  {edit.van_ban_goc && (
+                    <div className="text-red-600 dark:text-red-400 line-through">
+                      {edit.van_ban_goc}
+                    </div>
+                  )}
+                  {edit.van_ban_moi && (
+                    <div className="text-emerald-700 dark:text-emerald-400 font-medium">
+                      {edit.van_ban_moi}
+                    </div>
+                  )}
+                  {edit.ly_do && <div className="opacity-75 italic">Lý do: {edit.ly_do}</div>}
+
+                  {!readOnly && onSaveProposal && (
+                    <div className="flex justify-end gap-2 pt-1">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setDraftEdit({ ...edit });
+                          setEditingIdx(idx);
+                        }}
+                      >
+                        Sửa
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={saving}
+                        onClick={() => handleDelete(idx)}
+                      >
+                        Xóa
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )
+            )}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
