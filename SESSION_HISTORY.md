@@ -736,3 +736,17 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.22s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+---
+
+## Phiên 41 — 2027-01-01 17:27 (Làm dịu viền khung upload & khung cột trái `ReviewPage`)
+
+### 1. Mục tiêu phiên
+- Thay viền đen đậm `border-zinc-900` trên khung kéo thả hợp đồng và viền khung cột trái bằng viền xám nhẹ tinh tế hơn.
+
+### 2. Chi tiết thay đổi
+- **Sửa [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx):** Đổi viền dropzone sang `border-zinc-300 hover:border-blue-400 dark:border-zinc-700` và viền cột trái sang `border-zinc-200/80 dark:border-zinc-800`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 12.21s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

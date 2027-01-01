@@ -399,8 +399,8 @@ export function ReviewPage() {
             onDrop={handleDrop}
             className={`w-full max-w-[848px] h-[384px] rounded-2xl border-2 border-dashed p-8 shadow-sm flex flex-col items-center justify-center text-center transition cursor-pointer ${
               dragging
-                ? 'border-blue-600 bg-blue-50/60 dark:bg-blue-950/20'
-                : 'border-zinc-900 dark:border-zinc-400 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-900/80'
+                ? 'border-blue-500 bg-blue-50/60 dark:bg-blue-950/20'
+                : 'border-zinc-300 hover:border-blue-400 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:bg-zinc-50/80 dark:hover:bg-zinc-900/80'
             }`}
           >
             {uploading ? (
@@ -428,7 +428,7 @@ export function ReviewPage() {
         /* 50 / 50 Split-Screen Review State matching emlaw.vn */
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1 min-h-0">
           {/* Cột trái (50%) */}
-          <div className="flex flex-col h-full min-h-0 rounded-2xl border bg-white dark:bg-zinc-900 overflow-hidden">
+          <div className="flex flex-col h-full min-h-0 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
             {/* Topbar cột trái */}
             <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b shrink-0">
               <div className="flex items-center gap-1.5">
