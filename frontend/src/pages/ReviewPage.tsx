@@ -37,6 +37,7 @@ import {
 } from '../api/reviewApi';
 import { ExpiredLawBanner } from '../components/ExpiredLawBanner';
 import { FindingCard } from '../components/FindingCard';
+import { MarkdownContent } from '../components/MarkdownContent';
 import { PdfHighlightViewer, type ActiveHighlight } from '../components/PdfHighlightViewer';
 import { PreAnalysisModal } from '../components/PreAnalysisModal';
 import { RagLogPanel } from '../components/RagLogPanel';
@@ -527,8 +528,8 @@ export function ReviewPage() {
               {session.summary && (
                 <section className="space-y-2">
                   <h2 className="text-lg font-bold tracking-tight">Tóm tắt &amp; Đánh giá tổng quan</h2>
-                  <div className="text-sm leading-relaxed whitespace-pre-wrap text-zinc-700 dark:text-zinc-300">
-                    {session.summary}
+                  <div className="text-zinc-700 dark:text-zinc-300">
+                    <MarkdownContent content={session.summary} />
                   </div>
                 </section>
               )}
@@ -620,7 +621,19 @@ export function ReviewPage() {
                       if (chatting && m.role === 'assistant' && !m.content) {
                         return null;
                       }
-                      return <ChatMessage key={m.id || idx} role={m.role} content={m.content} />;
+                      return (
+                        <ChatMessage
+                          key={m.id || idx}
+                          role={m.role}
+                          content={
+                            m.role === 'assistant' ? (
+                              <MarkdownContent content={m.content} />
+                            ) : (
+                              m.content
+                            )
+                          }
+                        />
+                      );
                     })}
                     {chatting &&
                       !messages[messages.length - 1]?.content && (

@@ -795,3 +795,19 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 12.55s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+---
+
+## Phiên 45 — 2027-01-01 17:39 (Render Markdown chuẩn cho câu trả lời AI & Tóm tắt hợp đồng)
+
+### 1. Mục tiêu phiên
+- Chuyển toàn bộ câu trả lời của AI (có chứa `**`, `###`, danh sách Markdown) từ text thô sang render HTML/React sạch đẹp bằng `react-markdown`.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Cài package:** `react-markdown` trong `frontend/package.json`.
+- **Tạo mới [`MarkdownContent.tsx`](file:///d:/LAW_WEB/frontend/src/components/MarkdownContent.tsx):** Component render Markdown (headings, bold, bullet/ordered lists, blockquote, inline code).
+- **Sửa [`ChatPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ChatPage.tsx) & [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx):** Dùng `<MarkdownContent />` cho các tin nhắn `assistant` và phần `Tóm tắt & Đánh giá tổng quan`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.04s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

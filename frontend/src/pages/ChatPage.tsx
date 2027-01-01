@@ -28,6 +28,7 @@ import {
 import { stopChatStreamApi } from '../api/reviewApi';
 import { FocusLawModal } from '../components/FocusLawModal';
 import { LawDetailDialog } from '../components/LawDetailDialog';
+import { MarkdownContent } from '../components/MarkdownContent';
 import { RagLogPanel } from '../components/RagLogPanel';
 import type { RagStep } from '../types/review';
 
@@ -235,7 +236,19 @@ export function ChatPage() {
                 if (streaming && m.role === 'assistant' && !m.content) {
                   return null;
                 }
-                return <ChatMessage key={m.id || idx} role={m.role} content={m.content} />;
+                return (
+                  <ChatMessage
+                    key={m.id || idx}
+                    role={m.role}
+                    content={
+                      m.role === 'assistant' ? (
+                        <MarkdownContent content={m.content} />
+                      ) : (
+                        m.content
+                      )
+                    }
+                  />
+                );
               })
             )}
 
