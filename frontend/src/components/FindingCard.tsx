@@ -13,7 +13,7 @@ import {
 } from '@mtdd/ui';
 import { streamFindingDebateApi, type DebateRound } from '../api/debateApi';
 import { MarkdownContent } from './MarkdownContent';
-import type { FindingItem, ProposedEdit, RiskLevel } from '../types/review';
+import { RISK_LEVEL_LABELS, type FindingItem, type ProposedEdit, type RiskLevel } from '../types/review';
 
 interface FindingCardProps {
   finding: FindingItem;
@@ -153,7 +153,7 @@ export const FindingCard = memo(function FindingCard({
             </div>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <Badge tone={tone}>{finding.muc_do}</Badge>
+            <Badge tone={tone}>{RISK_LEVEL_LABELS[finding.muc_do] || finding.muc_do}</Badge>
             {(finding.location?.length > 0 || defaultText) && onLocate && (
               <Button
                 size="sm"

@@ -1329,3 +1329,20 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.75s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 73 — 2027-01-01 22:18 (Đổi nhãn hiển thị `Cảnh báo` / `Nguy hiểm` sang `Cần lưu ý` / `Rủi ro cao`)
+
+### 1. Mục tiêu phiên
+- Đổi nhãn hiển thị trên giao diện Rà soát hợp đồng cho chuyên nghiệp, chuẩn văn phong pháp lý hơn (`Cảnh báo` → `Cần lưu ý`, `Nguy hiểm` → `Rủi ro cao`) mà vẫn giữ nguyên giá trị lưu trữ trong DB để tương thích toàn bộ dữ liệu lịch sử.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Frontend:**
+  - Sửa [`review.ts`](file:///d:/LAW_WEB/frontend/src/types/review.ts): Thêm mapping `RISK_LEVEL_LABELS` (`'Cảnh báo': 'Cần lưu ý'`, `'Nguy hiểm': 'Rủi ro cao'`).
+  - Sửa [`FindingCard.tsx`](file:///d:/LAW_WEB/frontend/src/components/FindingCard.tsx) & [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx): Hiển thị nhãn từ `RISK_LEVEL_LABELS` ở badge thẻ rủi ro và badge đếm tổng số lượng.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.58s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

@@ -1,5 +1,11 @@
 export type RiskLevel = 'An toàn' | 'Cảnh báo' | 'Nguy hiểm';
 
+export const RISK_LEVEL_LABELS: Record<RiskLevel, string> = {
+  'An toàn': 'An toàn',
+  'Cảnh báo': 'Cần lưu ý',
+  'Nguy hiểm': 'Rủi ro cao',
+};
+
 export interface FindingLocation {
   text: string;
   page: number;

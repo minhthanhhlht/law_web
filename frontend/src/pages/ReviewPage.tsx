@@ -612,10 +612,10 @@ export function ReviewPage() {
                   </h3>
                   <div className="flex items-center gap-2">
                     {warningCount > 0 && (
-                      <Badge tone="warning">{warningCount} Cảnh báo</Badge>
+                      <Badge tone="warning">{warningCount} Cần lưu ý</Badge>
                     )}
                     {dangerCount > 0 && (
-                      <Badge tone="danger">{dangerCount} Nguy hiểm</Badge>
+                      <Badge tone="danger">{dangerCount} Rủi ro cao</Badge>
                     )}
                     <button
                       type="button"
