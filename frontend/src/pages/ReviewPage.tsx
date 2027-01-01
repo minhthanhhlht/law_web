@@ -564,7 +564,7 @@ export function ReviewPage() {
                       </Badge>
                     )}
                   </div>
-                  <div className="text-zinc-700 dark:text-zinc-300">
+                  <div className="max-h-48 overflow-y-auto pr-2 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/30 p-3 text-zinc-700 dark:text-zinc-300">
                     <MarkdownContent content={session.summary} />
                   </div>
                 </section>

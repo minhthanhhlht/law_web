@@ -1278,3 +1278,19 @@
 - `node --check` cho `adminService.js` & `adminRoutes.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.40s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 70 — 2027-01-01 22:04 (Thêm thanh cuộn cho phần Tóm tắt & Đánh giá tổng quan ở trang Rà soát hợp đồng)
+
+### 1. Mục tiêu phiên
+- Giới hạn chiều cao và thêm thanh cuộn riêng cho khối **Tóm tắt & Đánh giá tổng quan** trên trang Rà soát hợp đồng để phần **Những điểm cần lưu ý trong hợp đồng** hiển thị ngay phía dưới mà không bị đẩy trôi quá xa.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Frontend:**
+  - Sửa [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx): Bọc `<MarkdownContent content={session.summary} />` trong khung `max-h-48 overflow-y-auto rounded-xl border p-3` có thanh cuộn riêng.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 16.71s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
