@@ -392,7 +392,7 @@ export function ReviewPage() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 h-[calc(100vh-190px)] min-h-[600px]">
           {/* Cột trái: 2/5 */}
-          <div className="lg:col-span-2 space-y-3 overflow-y-auto pr-1 h-full">
+          <div className="lg:col-span-2 space-y-3 overflow-y-auto pr-2 h-full rounded-2xl border bg-white/60 dark:bg-zinc-900/40 p-3">
             <ExpiredLawBanner laws={session.het_hieu_luc} />
 
             {reviewing && (

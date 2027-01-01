@@ -79,7 +79,7 @@ export function FindingCard({
 
   return (
     <Card
-      className={`transition cursor-pointer ${
+      className={`rounded-2xl transition cursor-pointer ${
         isActive ? 'ring-2 ring-blue-500' : 'hover:border-blue-400/70'
       }`}
       onClick={() => {
@@ -119,6 +119,7 @@ export function FindingCard({
               <Button
                 size="sm"
                 variant="soft"
+                className="rounded-full"
                 onClick={(e) => {
                   e.stopPropagation();
                   setExpanded(true);

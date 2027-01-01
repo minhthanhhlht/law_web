@@ -702,3 +702,19 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 12.05s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+---
+
+## Phiên 39 — 2027-01-01 17:17 (Bo tròn khung cột trái, thẻ rủi ro và nút `Xem vị trí`)
+
+### 1. Mục tiêu phiên
+- Bo tròn mềm mại hơn cho khung cột trái, banner cảnh báo luật hết hiệu lực, các thẻ rủi ro `FindingCard` và nút `Xem vị trí`.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Sửa [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx):** Thêm `rounded-2xl border bg-white/60 dark:bg-zinc-900/40 p-3` cho cột trái.
+- **Sửa [`FindingCard.tsx`](file:///d:/LAW_WEB/frontend/src/components/FindingCard.tsx):** Thêm `rounded-2xl` cho `Card` và `rounded-full` cho nút `Xem vị trí`.
+- **Sửa [`ExpiredLawBanner.tsx`](file:///d:/LAW_WEB/frontend/src/components/ExpiredLawBanner.tsx):** Thêm `rounded-2xl` cho `Alert`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 15.90s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
