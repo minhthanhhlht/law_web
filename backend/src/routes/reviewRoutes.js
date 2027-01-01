@@ -7,6 +7,8 @@ import { query } from '../config/db.js';
 import { isAdminRole, requireAuth } from '../middlewares/auth.js';
 import { uploadContract } from '../middlewares/upload.js';
 import { streamContractChat, streamContractReview } from '../services/aiReviewService.js';
+import { streamMultiAiDebate } from '../services/aiDebateService.js';
+import { searchLawSemantic } from '../services/lawRagService.js';
 import { processUploadedContract } from '../services/documentService.js';
 import { generateReviewDocxBuffer } from '../services/docxExportService.js';
 
@@ -268,6 +270,49 @@ router.get('/history', requireAuth, async (req, res, next) => {
     );
 
     return res.json({ items: result.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:conversationId/findings/:findingIndex/debate', requireAuth, async (req, res, next) => {
+  try {
+    const { conversationId, findingIndex } = req.params;
+    const sessionRes = await query('SELECT * FROM review_sessions WHERE id = $1', [conversationId]);
+    if (sessionRes.rowCount === 0) {
+      return res.status(404).json({ error: 'Session not found' });
+    }
+    const session = sessionRes.rows[0];
+    if (session.user_id !== req.user.id && !isAdminRole(req.user.role)) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const fRes = await query(
+      'SELECT * FROM review_findings WHERE session_id = $1 AND item_index = $2 LIMIT 1',
+      [conversationId, Number(findingIndex)]
+    );
+    if (fRes.rowCount === 0) {
+      return res.status(404).json({ error: 'Finding not found' });
+    }
+    const f = fRes.rows[0];
+    const lawUnits = await searchLawSemantic(
+      `${f.tieu_de} ${f.bo_phan} ${f.noi_dung_phan_tich}`,
+      session.focus_laws || [],
+      5
+    );
+
+    const contextText = `Hợp đồng: ${session.title}
+Điều khoản/Mục: ${f.bo_phan || 'Không rõ'}
+Mức độ ban đầu: ${f.muc_do}
+Phân tích ban đầu: ${f.noi_dung_phan_tich}
+Đề xuất sửa ban đầu: ${JSON.stringify(f.de_xuat_sua || [])}`;
+
+    await streamMultiAiDebate(res, {
+      topic: f.tieu_de,
+      contextText,
+      lawUnits,
+      mode: 'finding',
+    });
   } catch (err) {
     next(err);
   }

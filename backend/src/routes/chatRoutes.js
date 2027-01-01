@@ -7,6 +7,8 @@ import {
   streamLegalChat,
 } from '../services/aiChatService.js';
 import { stopStreamById } from '../services/aiReviewService.js';
+import { streamMultiAiDebate } from '../services/aiDebateService.js';
+import { searchLawSemantic } from '../services/lawRagService.js';
 
 const router = Router();
 
@@ -62,6 +64,19 @@ router.get('/:id', optionalAuth, async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+router.post('/debate', optionalAuth, async (req, res) => {
+  const parsed = chatStreamSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: 'Invalid debate payload', details: parsed.error.flatten() });
+  }
+  const lawUnits = await searchLawSemantic(parsed.data.prompt, parsed.data.focus_laws || [], 5).catch(() => []);
+  await streamMultiAiDebate(res, {
+    topic: parsed.data.prompt,
+    lawUnits,
+    mode: 'chat',
+  });
 });
 
 router.post('/stop', optionalAuth, (req, res) => {

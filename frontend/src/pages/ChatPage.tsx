@@ -25,6 +25,7 @@ import {
   type ChatMessageItem,
   type CitationItem,
 } from '../api/chatApi';
+import { streamChatDebateApi } from '../api/debateApi';
 import { stopChatStreamApi } from '../api/reviewApi';
 import { FocusLawModal } from '../components/FocusLawModal';
 import { LawDetailDialog } from '../components/LawDetailDialog';
@@ -42,6 +43,7 @@ export function ChatPage() {
   const [answerMode, setAnswerMode] = useState<'fast' | 'auto' | 'detailed'>('auto');
   const [advanced, setAdvanced] = useState(false);
   const [recentLaw, setRecentLaw] = useState(false);
+  const [debateMode, setDebateMode] = useState(false);
   const [focusLaws, setFocusLaws] = useState<string[]>([]);
 
   const [focusModalOpen, setFocusModalOpen] = useState(false);
@@ -89,16 +91,80 @@ export function ChatPage() {
 
     setInput('');
     setStreaming(true);
-    setProgressLabel('Đang phân tích câu hỏi...');
+    setProgressLabel(debateMode ? 'Đang khởi tạo Phòng tranh biện đa AI...' : 'Đang phân tích câu hỏi...');
     setRagSteps([]);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    if (debateMode) {
+      setMessages((prev) => [...prev, { role: 'user', content: prompt }]);
+      const roundKeyPrefix = `debate-${Date.now()}`;
+      try {
+        await streamChatDebateApi(
+          { prompt, focus_laws: focusLaws },
+          {
+            onStage: ({ role, title, provider }) => {
+              setProgressLabel(`${title} (${provider.toUpperCase()}) đang trình bày...`);
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: `${roundKeyPrefix}-${role}`,
+                  role: 'assistant',
+                  content: '',
+                  provider: `${title} · ${provider.toUpperCase()}`,
+                  model: role === 'judge' ? 'Trọng tài' : role === 'opponent' ? 'Phản biện' : 'Đề xuất',
+                },
+              ]);
+            },
+            onDelta: ({ role, delta }) => {
+              const targetId = `${roundKeyPrefix}-${role}`;
+              setMessages((prev) =>
+                prev.map((m) => (m.id === targetId ? { ...m, content: m.content + delta } : m))
+              );
+            },
+            onDone: async (rounds) => {
+              setProgressLabel('');
+              setMessages((prev) =>
+                prev.map((m) => {
+                  const found = rounds.find((r) => `${roundKeyPrefix}-${r.role}` === m.id);
+                  return found
+                    ? {
+                        ...m,
+                        content: found.content,
+                        provider: `${found.title} · ${found.provider.toUpperCase()}`,
+                        model: found.model,
+                      }
+                    : m;
+                })
+              );
+              const allText = rounds.map((r) => r.content).filter(Boolean);
+              if (allText.length > 0) {
+                const citRes = await resolveCitationsApi(allText).catch(() => ({ items: [] }));
+                setCitations(citRes.items);
+              }
+            },
+            onError: (msg) => toast.error('Lỗi Phòng tranh biện AI', msg),
+          },
+          controller.signal
+        );
+      } catch (err) {
+        if ((err as Error).name !== 'AbortError') {
+          toast.error('Không thể chạy tranh biện', err instanceof Error ? err.message : 'Thất bại');
+        }
+      } finally {
+        setStreaming(false);
+        setProgressLabel('');
+        abortRef.current = null;
+      }
+      return;
+    }
+
     setMessages((prev) => [
       ...prev,
       { role: 'user', content: prompt },
       { role: 'assistant', content: '' },
     ]);
-
-    const controller = new AbortController();
-    abortRef.current = controller;
 
     try {
       const anonId = anonymousId || (await getOrCreateAnonymousId());
@@ -258,6 +324,7 @@ export function ChatPage() {
             />
             <Switch checked={advanced} onChange={setAdvanced} label="Model nâng cao" size="sm" />
             <Switch checked={recentLaw} onChange={setRecentLaw} label="Ưu tiên luật mới" size="sm" />
+            <Switch checked={debateMode} onChange={setDebateMode} label="Phòng tranh biện AI" size="sm" />
           </div>
 
           <Button variant="soft" size="sm" onClick={() => setFocusModalOpen(true)}>

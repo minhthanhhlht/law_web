@@ -614,6 +614,7 @@ export function ReviewPage() {
                       <FindingCard
                         key={f.item_index}
                         finding={f}
+                        conversationId={session?.id}
                         isActive={activeFindingIdx === f.item_index}
                         onLocate={handleLocateFinding}
                         onSelectSnippet={(snippet) => {

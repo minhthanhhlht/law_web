@@ -1109,3 +1109,26 @@
 - `node --check backend/src/services/aiReviewService.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.20s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 62 — 2027-01-01 21:28 (Tích hợp Phản biện đa AI cho cả Thẻ rủi ro Hợp đồng & Phòng tranh biện Hỏi đáp)
+
+### 1. Mục tiêu phiên
+- Xây dựng cơ chế **Phản biện đa AI (3 vai: Luật sư Đề xuất / Phân tích ↔ Luật sư Phản biện đối lập → Trọng tài AI Chốt kết luận)** cho cả 2 nơi: từng thẻ rủi ro khi Rà soát hợp đồng và Phòng tranh biện trong Hỏi đáp Pháp lý.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Tạo mới [`aiDebateService.js`](file:///d:/LAW_WEB/backend/src/services/aiDebateService.js): Thêm `getDebateParticipants` (tự ghép từ các AI Provider đang bật trong Admin Dashboard; nếu chỉ có 1 provider vẫn chạy được với 2 persona đối lập + model nâng cao làm Trọng tài) và `streamMultiAiDebate` phát SSE `debate_stage`, `debate_delta`, `debate_done`.
+  - Sửa [`reviewRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/reviewRoutes.js): Thêm `POST /api/review/:conversationId/findings/:findingIndex/debate` (kiểm tra quyền sở hữu phiên chống IDOR).
+  - Sửa [`chatRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/chatRoutes.js): Thêm `POST /api/chat/debate`.
+- **Frontend:**
+  - Tạo mới [`debateApi.ts`](file:///d:/LAW_WEB/frontend/src/api/debateApi.ts): Helper SSE dùng chung `streamFindingDebateApi` và `streamChatDebateApi`.
+  - Sửa [`FindingCard.tsx`](file:///d:/LAW_WEB/frontend/src/components/FindingCard.tsx) & [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx): Thêm nút **Phản biện đa AI** ngay trong từng thẻ rủi ro và hiển thị 3 khung lập luận (*Phân tích* / *Phản biện* / *Trọng tài chốt*) theo thời gian thực.
+  - Sửa [`ChatPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ChatPage.tsx): Thêm nút bật/tắt **Phòng tranh biện AI** trên thanh tùy chọn để 3 vai AI tranh luận trực tiếp trong khung chat và trích dẫn căn cứ luật.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check` cho `aiDebateService.js`, `reviewRoutes.js`, `chatRoutes.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.97s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
