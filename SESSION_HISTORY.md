@@ -572,3 +572,17 @@
 - `node --check` cho `server.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 12.09s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+---
+
+## Phiên 31 — 2027-01-01 16:54 (Tạo hợp đồng mẫu ~10 trang `.docx` để kiểm thử Review AI)
+
+### 1. Mục tiêu phiên
+- Soạn 1 file hợp đồng dịch vụ CNTT mẫu (~10 trang, gồm 14 Điều + 3 Phụ lục) có cài sẵn các tình huống rủi ro pháp lý thực tế để kiểm thử toàn bộ luồng rà soát hợp đồng AI.
+
+### 2. Chi tiết thay đổi
+- **Tạo mới [`Hop_dong_dich_vu_CNTT_mau_10_trang.docx`](file:///d:/LAW_WEB/samples/Hop_dong_dich_vu_CNTT_mau_10_trang.docx):**
+  - Gài sẵn các điểm test: dẫn chiếu luật hết hiệu lực (`68/2014/QH13`), mức phạt vi phạm 25% (trái Điều 301 Luật Thương mại `36/2005/QH11`), điều khoản chấm dứt/bồi thường bất cân xứng, nghiệm thu không thời hạn, sở hữu trí tuệ gộp cả nền tảng có sẵn, điều khoản trọng tài/tòa án mập mờ.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- Tạo thành công file `.docx` (`18.575 bytes`) và đẩy lên `origin/main`.
