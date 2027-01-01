@@ -1424,3 +1424,19 @@
 - `node --check backend/src/services/aiDebateService.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 16.77s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 78 — 2027-01-01 22:47 (Đảm bảo khung chat cuộn ngay xuống đáy khi mở cuộc trò chuyện từ Lịch sử)
+
+### 1. Mục tiêu phiên
+- Khắc phục tình trạng khi mở một cuộc trò chuyện từ Lịch sử Hỏi đáp, thanh cuộn không xuống tận đáy ngay sau khi đóng Drawer hoặc sau khi load xong dữ liệu.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Frontend:**
+  - Sửa [`ChatPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ChatPage.tsx): Dùng `requestAnimationFrame` trong `useEffect` (theo dõi cả `conversationId`) và cuộn xuống `scrollHeight` ngay sau khi `handleLoadConversation` tải xong.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 16.17s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

@@ -78,8 +78,11 @@ export function ChatPage() {
   useEffect(() => {
     const el = chatScrollRef.current;
     if (!el) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: streaming ? 'auto' : 'smooth' });
-  }, [messages, streaming, progressLabel]);
+    const raf = requestAnimationFrame(() => {
+      el.scrollTop = el.scrollHeight;
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [messages, streaming, progressLabel, conversationId]);
 
   useEffect(() => {
     getOrCreateAnonymousId()
@@ -292,6 +295,11 @@ export function ChatPage() {
       } else {
         setCitations([]);
       }
+      setTimeout(() => {
+        if (chatScrollRef.current) {
+          chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
+        }
+      }, 80);
     } catch (err) {
       toast.error('Không tải được hội thoại', err instanceof Error ? err.message : 'Thất bại');
     }
