@@ -312,6 +312,7 @@ Phân tích ban đầu: ${f.noi_dung_phan_tich}
       contextText,
       lawUnits,
       mode: 'finding',
+      userId: req.user.id,
     });
   } catch (err) {
     next(err);

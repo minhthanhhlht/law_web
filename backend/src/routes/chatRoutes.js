@@ -76,6 +76,7 @@ router.post('/debate', optionalAuth, async (req, res) => {
     topic: parsed.data.prompt,
     lawUnits,
     mode: 'chat',
+    userId: req.user?.id || null,
   });
 });
 

@@ -11,6 +11,7 @@ import { LawSearchPage } from './pages/LawSearchPage';
 import { LawDetailPage } from './pages/LawDetailPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SharedReviewPage } from './pages/SharedReviewPage';
+import { TokenUsagePage } from './pages/TokenUsagePage';
 import { isAdminSubdomain } from './utils/subdomain';
 
 export function App() {
@@ -59,6 +60,16 @@ export function App() {
                   <ProtectedRoute requiredRole="admin">
                     <MainLayout>
                       <LawDetailPage />
+                    </MainLayout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/token-usage"
+                element={
+                  <ProtectedRoute requiredRole="admin">
+                    <MainLayout>
+                      <TokenUsagePage />
                     </MainLayout>
                   </ProtectedRoute>
                 }
@@ -121,6 +132,16 @@ export function App() {
                 }
               />
               <Route path="/laws" element={<Navigate to="/tra-cuu-van-ban" replace />} />
+              <Route
+                path="/token-usage"
+                element={
+                  <ProtectedRoute requiredRole="admin">
+                    <MainLayout>
+                      <TokenUsagePage />
+                    </MainLayout>
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path="/cai-dat"
                 element={

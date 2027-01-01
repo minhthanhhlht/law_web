@@ -334,3 +334,67 @@ export async function syncAdminLawsApi(
 
   return finalResult;
 }
+
+export interface AiUsageAnalytics {
+  summary: {
+    total_requests: number;
+    total_prompt_tokens: number;
+    total_completion_tokens: number;
+    total_tokens: number;
+    today_tokens: number;
+    today_requests: number;
+  };
+  byModel: Array<{
+    provider: string;
+    model: string;
+    requests: number;
+    prompt_tokens: number;
+    completion_tokens: number;
+    total_tokens: number;
+  }>;
+  byFeature: Array<{
+    feature: string;
+    requests: number;
+    total_tokens: number;
+  }>;
+  byDay: Array<{
+    day: string;
+    requests: number;
+    prompt_tokens: number;
+    completion_tokens: number;
+    total_tokens: number;
+  }>;
+  logs: Array<{
+    id: string;
+    provider: string;
+    model: string;
+    feature: string;
+    quality: string;
+    prompt_tokens: number;
+    completion_tokens: number;
+    total_tokens: number;
+    estimated: boolean;
+    created_at: string;
+    user_email: string | null;
+    user_name: string | null;
+  }>;
+  pagination: {
+    page: number;
+    pageSize: number;
+    total: number;
+  };
+}
+
+export function getAiUsageAnalyticsApi(params: {
+  days?: number;
+  provider?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<AiUsageAnalytics> {
+  const qs = new URLSearchParams();
+  if (params.days) qs.set('days', String(params.days));
+  if (params.provider) qs.set('provider', params.provider);
+  if (params.page) qs.set('page', String(params.page));
+  if (params.pageSize) qs.set('pageSize', String(params.pageSize));
+  return apiRequest<AiUsageAnalytics>(`/api/admin/ai-usage?${qs.toString()}`);
+}

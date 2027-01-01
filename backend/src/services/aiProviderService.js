@@ -1,6 +1,7 @@
 import { query } from '../config/db.js';
 import { env } from '../config/env.js';
 import { decryptSecret } from '../utils/crypto.js';
+import { recordAiUsage } from './aiUsageService.js';
 
 function getEnvFallbackKey(provider) {
   if (provider === 'gemini') return env.geminiApiKey;
@@ -94,6 +95,7 @@ export async function streamCompletion({
   messages = [],
   onChunk,
   signal,
+  usageMeta = null,
 }) {
   const config = await getProviderConfig(provider);
   if (!config.apiKey) {
@@ -101,19 +103,37 @@ export async function streamCompletion({
   }
   const model = selectModel(config, quality);
 
+  let res;
   if (config.provider === 'gemini') {
-    const res = await streamGemini({ config, model, systemPrompt, messages, onChunk, signal });
-    return { ...res, provider: config.provider };
+    res = await streamGemini({ config, model, systemPrompt, messages, onChunk, signal });
+  } else if (config.provider === 'claude') {
+    res = await streamClaude({ config, model, systemPrompt, messages, onChunk, signal });
+  } else if (config.provider === 'openai') {
+    res = await streamOpenAI({ config, model, systemPrompt, messages, onChunk, signal });
+  } else {
+    throw new Error(`Unsupported provider: ${config.provider}`);
   }
-  if (config.provider === 'claude') {
-    const res = await streamClaude({ config, model, systemPrompt, messages, onChunk, signal });
-    return { ...res, provider: config.provider };
-  }
-  if (config.provider === 'openai') {
-    const res = await streamOpenAI({ config, model, systemPrompt, messages, onChunk, signal });
-    return { ...res, provider: config.provider };
-  }
-  throw new Error(`Unsupported provider: ${config.provider}`);
+
+  const inputChars = (systemPrompt || '').length + messages.reduce((acc, m) => acc + (m.content || '').length, 0);
+  const outputChars = (res.text || '').length;
+  const hasRealUsage = Boolean(res.usage && (res.usage.totalTokens > 0 || res.usage.promptTokens > 0));
+  const promptTokens = hasRealUsage ? res.usage.promptTokens : Math.ceil(inputChars / 4);
+  const completionTokens = hasRealUsage ? res.usage.completionTokens : Math.ceil(outputChars / 4);
+  const totalTokens = hasRealUsage ? res.usage.totalTokens : promptTokens + completionTokens;
+
+  await recordAiUsage({
+    userId: usageMeta?.userId || null,
+    provider: config.provider,
+    model: res.model || model,
+    feature: usageMeta?.feature || 'chat',
+    quality,
+    promptTokens,
+    completionTokens,
+    totalTokens,
+    estimated: !hasRealUsage,
+  });
+
+  return { ...res, provider: config.provider, usage: { promptTokens, completionTokens, totalTokens, estimated: !hasRealUsage } };
 }
 
 export async function listProviderModels(providerName, apiKeyOverride = null) {
@@ -260,6 +280,7 @@ async function streamGemini({ config, model, systemPrompt, messages, onChunk, si
   }
 
   let fullText = '';
+  let usage = null;
   await parseSseStream(res.body, (dataStr) => {
     try {
       const json = JSON.parse(dataStr);
@@ -268,12 +289,19 @@ async function streamGemini({ config, model, systemPrompt, messages, onChunk, si
         fullText += delta;
         onChunk?.(delta);
       }
+      if (json?.usageMetadata) {
+        usage = {
+          promptTokens: Number(json.usageMetadata.promptTokenCount || 0),
+          completionTokens: Number(json.usageMetadata.candidatesTokenCount || 0),
+          totalTokens: Number(json.usageMetadata.totalTokenCount || 0),
+        };
+      }
     } catch {
       // ignore partial non-json frames
     }
   });
 
-  return { text: fullText, model };
+  return { text: fullText, model, usage };
 }
 
 async function callClaude({ config, model, systemPrompt, messages, signal }) {
@@ -326,9 +354,17 @@ async function streamClaude({ config, model, systemPrompt, messages, onChunk, si
   }
 
   let fullText = '';
+  let inputTokens = 0;
+  let outputTokens = 0;
   await parseSseStream(res.body, (dataStr) => {
     try {
       const json = JSON.parse(dataStr);
+      if (json.type === 'message_start' && json.message?.usage?.input_tokens) {
+        inputTokens = Number(json.message.usage.input_tokens);
+      }
+      if (json.type === 'message_delta' && json.usage?.output_tokens) {
+        outputTokens = Number(json.usage.output_tokens);
+      }
       if (json.type === 'content_block_delta' && json.delta?.text) {
         fullText += json.delta.text;
         onChunk?.(json.delta.text);
@@ -338,7 +374,12 @@ async function streamClaude({ config, model, systemPrompt, messages, onChunk, si
     }
   });
 
-  return { text: fullText, model };
+  const usage =
+    inputTokens > 0 || outputTokens > 0
+      ? { promptTokens: inputTokens, completionTokens: outputTokens, totalTokens: inputTokens + outputTokens }
+      : null;
+
+  return { text: fullText, model, usage };
 }
 
 async function callOpenAI({ config, model, systemPrompt, messages, signal }) {
@@ -384,6 +425,7 @@ async function streamOpenAI({ config, model, systemPrompt, messages, onChunk, si
     body: JSON.stringify({
       model,
       stream: true,
+      stream_options: { include_usage: true },
       temperature: config.temperature,
       max_tokens: config.maxTokens,
       messages: apiMessages,
@@ -397,6 +439,7 @@ async function streamOpenAI({ config, model, systemPrompt, messages, onChunk, si
   }
 
   let fullText = '';
+  let usage = null;
   await parseSseStream(res.body, (dataStr) => {
     if (dataStr === '[DONE]') return;
     try {
@@ -406,12 +449,19 @@ async function streamOpenAI({ config, model, systemPrompt, messages, onChunk, si
         fullText += delta;
         onChunk?.(delta);
       }
+      if (json?.usage) {
+        usage = {
+          promptTokens: Number(json.usage.prompt_tokens || 0),
+          completionTokens: Number(json.usage.completion_tokens || 0),
+          totalTokens: Number(json.usage.total_tokens || 0),
+        };
+      }
     } catch {
       // ignore
     }
   });
 
-  return { text: fullText, model };
+  return { text: fullText, model, usage };
 }
 
 async function parseSseStream(readableStream, onData) {

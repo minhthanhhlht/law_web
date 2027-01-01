@@ -65,6 +65,12 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
           active: location.pathname.startsWith('/tra-cuu-van-ban'),
           onClick: () => navigate('/tra-cuu-van-ban'),
         },
+        {
+          id: 'token-usage',
+          label: 'Phân tích Token',
+          active: location.pathname.startsWith('/token-usage'),
+          onClick: () => navigate('/token-usage'),
+        },
       ]
     : [
         {
@@ -136,6 +142,8 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
         <div className="text-sm font-medium opacity-80">
           {location.pathname.startsWith('/cai-dat')
             ? 'Cài đặt tài khoản'
+            : location.pathname.startsWith('/token-usage')
+            ? 'Lưu trữ & Phân tích Token AI'
             : location.pathname.startsWith('/tra-cuu-van-ban')
             ? 'Tra cứu Văn bản Pháp luật'
             : location.pathname.startsWith('/phan-tich-hop-dong')

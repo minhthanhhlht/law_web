@@ -223,6 +223,7 @@ Khi trích dẫn văn bản pháp luật, hãy ghi rõ số hiệu văn bản (v
       systemPrompt,
       messages: sanitizedMessages,
       signal: controller.signal,
+      usageMeta: { userId: user?.id || null, feature: 'chat', quality },
       onChunk: (delta) => {
         sendSse(res, 'content', { content: delta });
       },

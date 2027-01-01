@@ -20,6 +20,7 @@ import {
 } from '../services/documentService.js';
 import { ingestLawDocument, listLawDocuments } from '../services/lawRagService.js';
 import { syncLawsFromPortal } from '../services/lawSyncService.js';
+import { getAiUsageAnalytics } from '../services/aiUsageService.js';
 
 const router = Router();
 
@@ -64,6 +65,19 @@ router.get('/ai-settings', async (_req, res, next) => {
   try {
     const items = await listAiSettings();
     res.json({ items });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/ai-usage', async (req, res, next) => {
+  try {
+    const days = Number(req.query.days) || 30;
+    const provider = String(req.query.provider || 'all');
+    const page = Number(req.query.page) || 1;
+    const pageSize = Number(req.query.pageSize) || 20;
+    const data = await getAiUsageAnalytics({ days, provider, page, pageSize });
+    res.json(data);
   } catch (err) {
     next(err);
   }

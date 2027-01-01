@@ -68,7 +68,7 @@ export async function getDebateParticipants() {
 
 export async function streamMultiAiDebate(
   res,
-  { topic, contextText = '', lawUnits = [], mode = 'chat' }
+  { topic, contextText = '', lawUnits = [], mode = 'chat', userId = null }
 ) {
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -102,12 +102,14 @@ ${lawContext ? `\nCăn cứ từ Kho Luật:\n${lawContext}` : ''}`;
         ? `Bạn là Luật sư Phân tích Rủi ro bảo vệ quyền lợi tối đa cho khách hàng. Hãy lập luận chặt chẽ tại sao điều khoản này tiềm ẩn rủi ro pháp lý hoặc bất lợi nghiêm trọng, viện dẫn điều luật Việt Nam cụ thể (trả lời súc tích, rõ ý, tối đa ~200 từ).`
         : `Bạn là Luật sư Phe A (Luật sư Đề xuất / Bảo vệ quyền lợi bên đề nghị). Hãy đưa ra lập luận pháp lý sắc bén nhất cho vấn đề sau, viện dẫn điều luật Việt Nam cụ thể (súc tích, rõ ý, tối đa ~200 từ).`;
 
+    const debateFeature = mode === 'finding' ? 'debate_finding' : 'debate_chat';
     const r1 = await streamCompletion({
       provider: participants.proponent.provider,
       quality: participants.proponent.quality,
       systemPrompt: prompt1,
       messages: [{ role: 'user', content: baseInfo }],
       signal: controller.signal,
+      usageMeta: { userId, feature: debateFeature, quality: participants.proponent.quality },
       onChunk: (delta) => sendSse(res, 'debate_delta', { role: 'proponent', delta }),
     });
     rounds.push({
@@ -143,6 +145,7 @@ ${lawContext ? `\nCăn cứ từ Kho Luật:\n${lawContext}` : ''}`;
         },
       ],
       signal: controller.signal,
+      usageMeta: { userId, feature: debateFeature, quality: participants.opponent.quality },
       onChunk: (delta) => sendSse(res, 'debate_delta', { role: 'opponent', delta }),
     });
     rounds.push({
@@ -178,6 +181,7 @@ ${lawContext ? `\nCăn cứ từ Kho Luật:\n${lawContext}` : ''}`;
         },
       ],
       signal: controller.signal,
+      usageMeta: { userId, feature: debateFeature, quality: participants.judge.quality },
       onChunk: (delta) => sendSse(res, 'debate_delta', { role: 'judge', delta }),
     });
     rounds.push({

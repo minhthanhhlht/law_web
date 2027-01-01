@@ -1132,3 +1132,30 @@
 - `node --check` cho `aiDebateService.js`, `reviewRoutes.js`, `chatRoutes.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.97s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 63 — 2027-01-01 21:35 (Trang Lưu trữ & Phân tích Token AI trên Admin Dashboard)
+
+### 1. Mục tiêu phiên
+- Tự động ghi nhận lượng token thực tế (`prompt_tokens`, `completion_tokens`, `total_tokens`) từ `usageMetadata` của Gemini / Claude / OpenAI sau mỗi lượt gọi AI và tạo trang thống kê trực quan **Phân tích Token** trong Admin Dashboard.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Database:**
+  - Tạo mới [`004_add_ai_usage_logs.sql`](file:///d:/LAW_WEB/backend/migrations/004_add_ai_usage_logs.sql): Bảng `ai_usage_logs` kèm các index theo ngày, provider/model và chức năng; đã chạy `npm run db:migrate`.
+- **Backend:**
+  - Tạo mới [`aiUsageService.js`](file:///d:/LAW_WEB/backend/src/services/aiUsageService.js): `recordAiUsage` và `getAiUsageAnalytics` (tổng hợp hôm nay, theo ngày, theo model, theo chức năng và nhật ký chi tiết có phân trang).
+  - Sửa [`aiProviderService.js`](file:///d:/LAW_WEB/backend/src/services/aiProviderService.js): Đọc `usageMetadata` từ `streamGemini`, `streamClaude` (`message_start`/`message_delta`), `streamOpenAI` (`stream_options: { include_usage: true }`) và tự động ghi log trong `streamCompletion`.
+  - Sửa [`aiChatService.js`](file:///d:/LAW_WEB/backend/src/services/aiChatService.js), [`aiReviewService.js`](file:///d:/LAW_WEB/backend/src/services/aiReviewService.js), [`aiDebateService.js`](file:///d:/LAW_WEB/backend/src/services/aiDebateService.js): Truyền `usageMeta` (`userId`, `feature`, `quality`).
+  - Sửa [`adminRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/adminRoutes.js), [`reviewRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/reviewRoutes.js), [`chatRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/chatRoutes.js): Thêm `GET /api/admin/ai-usage` và truyền `userId`.
+- **Frontend:**
+  - Sửa [`adminApi.ts`](file:///d:/LAW_WEB/frontend/src/api/adminApi.ts): Thêm `getAiUsageAnalyticsApi` & kiểu `AiUsageAnalytics`.
+  - Tạo mới [`TokenUsagePage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/TokenUsagePage.tsx): 4 `StatCard` tổng quan, biểu đồ tiêu thụ theo ngày, phân tích theo Model & Chức năng, và bảng nhật ký chi tiết có phân trang + bộ lọc thời gian/AI.
+  - Sửa [`App.tsx`](file:///d:/LAW_WEB/frontend/src/App.tsx) & [`MainLayout.tsx`](file:///d:/LAW_WEB/frontend/src/components/MainLayout.tsx): Đăng ký route `/token-usage` và thêm mục **Phân tích Token** vào sidebar Admin.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm --prefix backend run db:migrate` → `[Migrate] Applied 004_add_ai_usage_logs.sql`.
+- `node --check` cho `aiUsageService.js`, `aiProviderService.js`, `adminRoutes.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.84s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

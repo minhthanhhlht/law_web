@@ -269,6 +269,7 @@ export async function streamContractReview(
         systemPrompt: buildReviewSystemPrompt(lawContextText, focusLaws),
         messages: [{ role: 'user', content: userMessage }],
         signal: controller.signal,
+        usageMeta: { userId: user?.id || null, feature: 'review', quality },
         onChunk: async (delta) => {
           buffer += delta;
 
@@ -469,6 +470,7 @@ Hãy trả lời ngắn gọn, chính xác, viện dẫn điều khoản và đi
       systemPrompt,
       messages: sanitizedMessages,
       signal: controller.signal,
+      usageMeta: { userId: user?.id || null, feature: 'review_chat', quality },
       onChunk: (delta) => {
         sendSse(res, 'content', { delta });
       },
