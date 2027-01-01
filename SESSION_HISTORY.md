@@ -1001,3 +1001,19 @@
 - `node --check` cho `authService.js` & `authRoutes.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 16.22s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 56 — 2027-01-01 20:32 (Khôi phục Căn cứ được trích dẫn & log tra cứu khi mở lại lịch sử Hỏi đáp AI)
+
+### 1. Mục tiêu phiên
+- Khắc phục lỗi khi refresh trang và mở lại cuộc trò chuyện trong Lịch sử Hỏi đáp AI, phần **Căn cứ được trích dẫn** và log tra cứu bị mất do `setCitations([])` và `setRagSteps([])`.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Frontend:**
+  - Sửa [`ChatPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ChatPage.tsx): Trong `handleLoadConversation`, khôi phục `ragSteps` từ `rag_log` của tin nhắn `assistant` gần nhất và gọi lại `resolveCitationsApi(...)` từ nội dung các câu trả lời `assistant` để hiển thị đầy đủ danh sách **Căn cứ được trích dẫn**.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.78s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

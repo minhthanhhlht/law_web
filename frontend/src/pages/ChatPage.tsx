@@ -183,10 +183,27 @@ export function ChatPage() {
     setHistoryOpen(false);
     try {
       const data = await getChatConversationApi(id, anonymousId);
+      const loadedMessages = data.messages || [];
       setConversationId(data.conversation.id);
-      setMessages(data.messages || []);
-      setCitations([]);
-      setRagSteps([]);
+      setMessages(loadedMessages);
+
+      // Restore rag_log from the latest assistant message that has one
+      const lastWithRag = [...loadedMessages]
+        .reverse()
+        .find((m) => m.role === 'assistant' && Array.isArray((m as { rag_log?: unknown[] }).rag_log));
+      const restoredRag = (lastWithRag as { rag_log?: RagStep[] } | undefined)?.rag_log || [];
+      setRagSteps(restoredRag);
+
+      // Re-resolve legal citations from assistant messages
+      const assistantTexts = loadedMessages
+        .filter((m) => m.role === 'assistant' && Boolean(m.content))
+        .map((m) => m.content);
+      if (assistantTexts.length > 0) {
+        const citRes = await resolveCitationsApi(assistantTexts).catch(() => ({ items: [] }));
+        setCitations(citRes.items);
+      } else {
+        setCitations([]);
+      }
     } catch (err) {
       toast.error('Không tải được hội thoại', err instanceof Error ? err.message : 'Thất bại');
     }
