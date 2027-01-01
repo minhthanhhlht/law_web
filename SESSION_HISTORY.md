@@ -1488,3 +1488,19 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 19.35s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 82 — 2027-01-01 22:57 (Thu gọn khoảng cách trên dưới các mục cuộc trò chuyện ở ChatPage)
+
+### 1. Mục tiêu phiên
+- Giảm khoảng trống trên/dưới và khoảng cách giữa các mục trong danh sách cuộc trò chuyện bên trái trang Hỏi đáp Pháp lý cho gọn mắt hơn.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Frontend:**
+  - Sửa [`ChatPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ChatPage.tsx): Đổi `space-y-1.5` sang `space-y-1`, đổi `p-2.5` sang `px-2.5 py-1.5` và thu nhỏ nút 3 chấm về `!h-6 !w-6 !min-h-0 !p-0`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.80s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

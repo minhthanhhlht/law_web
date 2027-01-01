@@ -317,7 +317,7 @@ export function ChatPage() {
         onChange={setHistoryQuery}
         placeholder="Tìm cuộc trò chuyện..."
       />
-      <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-1">
+      <div className="flex-1 min-h-0 overflow-y-auto space-y-1 pr-1">
         {filteredHistory.length === 0 ? (
           <EmptyState
             title={history.length === 0 ? 'Chưa có cuộc trò chuyện' : 'Không tìm thấy'}
@@ -333,7 +333,7 @@ export function ChatPage() {
             return (
               <div
                 key={item.id}
-                className={`rounded-lg border p-2.5 flex items-center justify-between gap-1.5 transition-colors ${
+                className={`rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-1.5 transition-colors ${
                   isActive
                     ? 'border-blue-400 bg-blue-50/70 dark:border-blue-700 dark:bg-blue-950/40'
                     : 'border-zinc-200/80 dark:border-zinc-800 hover:bg-black/5 dark:hover:bg-white/5'
@@ -354,7 +354,7 @@ export function ChatPage() {
                       ref={ref}
                       size="icon"
                       variant="ghost"
-                      className="h-7 w-7 shrink-0"
+                      className="!h-6 !w-6 !min-h-0 !p-0 shrink-0"
                       title="Tùy chọn"
                       onClick={onClick}
                       {...aria}
