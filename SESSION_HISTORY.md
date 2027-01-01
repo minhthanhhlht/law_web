@@ -750,3 +750,19 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 12.21s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+---
+
+## Phiên 42 — 2027-01-01 17:29 (Rà soát & tinh chỉnh toàn bộ viền xám dịu mắt, cân đối UI trang Review)
+
+### 1. Mục tiêu phiên
+- Rà soát toàn bộ giao diện trang Rà soát hợp đồng (`/phan-tich-hop-dong`), loại bỏ toàn bộ viền đen đậm thay bằng viền xám nhẹ đồng bộ, cân chỉnh chiều cao tránh tràn cuộn và bỏ nút tải `.docx` bị lặp ở topbar.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Sửa [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx):** Chỉnh chiều cao `h-[calc(100vh-112px)] min-h-[560px]`, bỏ nút `Tải (.docx)` trùng lặp trên topbar (giữ nút CTA chính dưới danh sách rủi ro), đồng bộ viền `border-zinc-200/80 dark:border-zinc-800` cho topbar, thanh prompt, lịch sử và link chia sẻ.
+- **Sửa [`PdfHighlightViewer.tsx`](file:///d:/LAW_WEB/frontend/src/components/PdfHighlightViewer.tsx):** Đồng bộ viền xám dịu cho khung viewer và thanh zoom pill.
+- **Sửa [`FindingCard.tsx`](file:///d:/LAW_WEB/frontend/src/components/FindingCard.tsx) & [`RagLogPanel.tsx`](file:///d:/LAW_WEB/frontend/src/components/RagLogPanel.tsx):** Đồng bộ viền `border-zinc-200/80 dark:border-zinc-800` cho thẻ rủi ro, khối đề xuất sửa và các dòng tra cứu căn cứ.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 12.81s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

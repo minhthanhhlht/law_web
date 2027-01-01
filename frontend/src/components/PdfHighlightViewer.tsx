@@ -141,9 +141,9 @@ export function PdfHighlightViewer({
   const richHtmlPage = pages.find((p) => Boolean(p.html));
 
   return (
-    <div className="relative flex flex-col h-full rounded-2xl border bg-zinc-100/80 dark:bg-zinc-950/60 overflow-hidden">
+    <div className="relative flex flex-col h-full rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-100/80 dark:bg-zinc-950/60 overflow-hidden">
       {/* Floating centered zoom pill */}
-      <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1 rounded-full border bg-white/95 dark:bg-zinc-900/95 backdrop-blur px-2.5 py-1 shadow-md text-xs">
+      <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1 rounded-full border border-zinc-200/90 dark:border-zinc-700 bg-white/95 dark:bg-zinc-900/95 backdrop-blur px-2.5 py-1 shadow-sm text-xs">
         <Button
           size="sm"
           variant="ghost"
@@ -171,7 +171,7 @@ export function PdfHighlightViewer({
           +
         </Button>
         {numPages > 0 && (
-          <span className="pl-1.5 ml-1 border-l text-[11px] opacity-70">
+          <span className="pl-1.5 ml-1 border-l border-zinc-200 dark:border-zinc-700 text-[11px] opacity-70">
             Tr.{currentPage}/{numPages}
           </span>
         )}

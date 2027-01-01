@@ -358,7 +358,7 @@ export function ReviewPage() {
   });
 
   return (
-    <div className="h-[calc(100vh-88px)] flex flex-col">
+    <div className="h-[calc(100vh-112px)] min-h-[560px] flex flex-col">
       <input
         ref={fileInputRef}
         type="file"
@@ -430,8 +430,8 @@ export function ReviewPage() {
           {/* Cột trái (50%) */}
           <div className="flex flex-col h-full min-h-0 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
             {/* Topbar cột trái */}
-            <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b shrink-0">
-              <div className="flex items-center gap-1.5">
+            <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-zinc-200/80 dark:border-zinc-800 shrink-0">
+              <div className="flex items-center gap-1">
                 <Button
                   size="icon"
                   variant="ghost"
@@ -445,16 +445,6 @@ export function ReviewPage() {
                   size="sm"
                   variant="ghost"
                   className="rounded-full gap-1.5 text-xs"
-                  loading={exporting}
-                  onClick={handleExportDocx}
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Tải (.docx)</span>
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="rounded-full gap-1 text-xs"
                   onClick={() => setHistoryOpen(true)}
                 >
                   <Clock className="h-3.5 w-3.5" />
@@ -615,7 +605,7 @@ export function ReviewPage() {
 
               {/* Lịch sử chat hỏi đáp tiếp trên hợp đồng */}
               {messages.length > 0 && (
-                <section className="space-y-2.5 pt-2 border-t">
+                <section className="space-y-2.5 pt-3 border-t border-zinc-200/80 dark:border-zinc-800">
                   <h3 className="text-sm font-semibold">Hỏi đáp tiếp về hợp đồng</h3>
                   <div className="space-y-2">
                     {messages.map((m, idx) => (
@@ -627,8 +617,8 @@ export function ReviewPage() {
             </div>
 
             {/* Bottom Sticky Prompt/Chat Bar matching emlaw.vn */}
-            <div className="p-3 border-t bg-zinc-50/70 dark:bg-zinc-900/80 shrink-0">
-              <div className="rounded-2xl border bg-white dark:bg-zinc-950 p-2.5 shadow-sm space-y-2">
+            <div className="p-3 border-t border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/80 shrink-0">
+              <div className="rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 p-2.5 shadow-sm space-y-2">
                 <textarea
                   rows={2}
                   maxLength={5000}
@@ -746,7 +736,7 @@ export function ReviewPage() {
               {filteredHistory.map((item) => (
                 <div
                   key={item.id}
-                  className="rounded-lg border p-3 hover:bg-black/5 dark:hover:bg-white/5 flex items-center justify-between gap-2"
+                  className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 p-3 hover:bg-black/5 dark:hover:bg-white/5 flex items-center justify-between gap-2"
                 >
                   <button
                     type="button"
@@ -794,7 +784,7 @@ export function ReviewPage() {
         size="sm"
       >
         <div className="space-y-3">
-          <div className="rounded-lg border p-2.5 text-xs break-all select-all">{shareUrl}</div>
+          <div className="rounded-xl border border-zinc-200 dark:border-zinc-700 p-2.5 text-xs break-all select-all">{shareUrl}</div>
           <div className="flex justify-end">
             <CopyButton value={shareUrl} label="Sao chép link" copiedLabel="Đã sao chép!" />
           </div>

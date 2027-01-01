@@ -79,8 +79,8 @@ export function FindingCard({
 
   return (
     <Card
-      className={`rounded-2xl transition cursor-pointer ${
-        isActive ? 'ring-2 ring-blue-500' : 'hover:border-blue-400/70'
+      className={`rounded-2xl border-zinc-200/80 dark:border-zinc-800 transition cursor-pointer ${
+        isActive ? 'ring-2 ring-blue-500 border-blue-400' : 'hover:border-blue-400/70'
       }`}
       onClick={() => {
         setExpanded((prev) => !prev);
@@ -151,7 +151,7 @@ export function FindingCard({
             </div>
             {finding.de_xuat_sua.map((edit, idx) =>
               editingIdx === idx ? (
-                <div key={idx} className="rounded-lg border p-3 space-y-2 bg-black/5 dark:bg-white/5">
+                <div key={idx} className="rounded-xl border border-zinc-200 dark:border-zinc-700 p-3 space-y-2 bg-zinc-50/70 dark:bg-white/5">
                   <Field label="Văn bản gốc">
                     <Textarea
                       rows={2}
@@ -216,7 +216,7 @@ export function FindingCard({
                     }
                   }}
                   title="Bấm hoặc trỏ chuột để xem vị trí trong tài liệu"
-                  className="rounded-lg border p-2.5 space-y-1.5 text-xs hover:border-blue-400 hover:bg-blue-500/5 transition cursor-pointer"
+                  className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 p-2.5 space-y-1.5 text-xs hover:border-blue-400 hover:bg-blue-500/5 transition cursor-pointer"
                 >
                   {edit.van_ban_goc && (
                     <div className="text-red-600 dark:text-red-400 line-through">

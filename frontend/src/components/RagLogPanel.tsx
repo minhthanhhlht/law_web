@@ -13,7 +13,7 @@ export function RagLogPanel({ steps }: { steps: RagStep[] }) {
           content: (
             <div className="space-y-2 text-xs">
               {steps.map((s, idx) => (
-                <div key={idx} className="flex items-start justify-between gap-2 border-b pb-1.5 last:border-b-0">
+                <div key={idx} className="flex items-start justify-between gap-2 border-b border-zinc-200/80 dark:border-zinc-800 pb-1.5 last:border-b-0">
                   <div>
                     <div className="font-medium">
                       {s.number} — {s.title}
