@@ -61,7 +61,7 @@ export async function getDebateParticipants() {
       role: 'judge',
       label: 'Trọng tài AI Chốt kết luận',
       provider: first.provider,
-      quality: 'advanced',
+      quality: 'basic',
     },
   };
 }
@@ -85,7 +85,7 @@ export async function streamMultiAiDebate(
       .join('\n\n');
 
     const baseInfo = `Chủ đề / Câu hỏi: ${topic}
-${contextText ? `\nNgữ cảnh liên quan:\n${contextText.slice(0, 12000)}` : ''}
+${contextText ? `\nNgữ cảnh liên quan:\n${contextText.slice(0, 4500)}` : ''}
 ${lawContext ? `\nCăn cứ từ Kho Luật:\n${lawContext}` : ''}`;
 
     const rounds = [];

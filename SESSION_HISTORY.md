@@ -1242,3 +1242,20 @@
 - `node --check` cho `upload.js`, `auth.js`, `authService.js`, `authRoutes.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.69s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 68 — 2027-01-01 21:54 (Tối ưu tốc độ Trọng tài AI Chốt kết luận)
+
+### 1. Mục tiêu phiên
+- Khắc phục tình trạng bước **Trọng tài AI Chốt kết luận** đứng ở trạng thái `Đang lập luận...` lâu trước khi bắt đầu trả chữ (do `gemini-2.5-pro` thinking nội bộ dài).
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`aiDebateService.js`](file:///d:/LAW_WEB/backend/src/services/aiDebateService.js): Chuyển Trọng tài AI sang dùng model nhanh (`quality: 'basic'` — `gemini-2.5-flash`) và tinh gọn ngữ cảnh `contextText` xuống tối đa `4.500` ký tự để Trọng tài bắt đầu stream kết luận chỉ sau 1–2 giây.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check backend/src/services/aiDebateService.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 16.78s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
