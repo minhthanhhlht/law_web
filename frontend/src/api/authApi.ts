@@ -22,3 +22,14 @@ export function registerApi(payload: {
 export function fetchMeApi(): Promise<{ user: AuthUser }> {
   return apiRequest<{ user: AuthUser }>('/api/auth/me');
 }
+
+export function updateMeApi(payload: {
+  name?: string;
+  current_password?: string;
+  new_password?: string;
+}): Promise<{ user: AuthUser }> {
+  return apiRequest<{ user: AuthUser }>('/api/auth/me', {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}

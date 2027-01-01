@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth } from '../middlewares/auth.js';
-import { loginUser, registerUser } from '../services/authService.js';
+import { loginUser, registerUser, updateUserProfile } from '../services/authService.js';
 
 const router = Router();
 
@@ -44,6 +44,25 @@ router.post('/login', async (req, res, next) => {
 
 router.get('/me', requireAuth, (req, res) => {
   return res.json({ user: req.user });
+});
+
+const updateMeSchema = z.object({
+  name: z.string().min(2).max(100).optional(),
+  current_password: z.string().min(1).optional(),
+  new_password: z.string().min(6).max(100).optional(),
+});
+
+router.patch('/me', requireAuth, async (req, res, next) => {
+  try {
+    const parsed = updateMeSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Thông tin cập nhật không hợp lệ', details: parsed.error.flatten() });
+    }
+    const result = await updateUserProfile(req.user.id, parsed.data);
+    return res.json(result);
+  } catch (err) {
+    next(err);
+  }
 });
 
 export default router;

@@ -77,3 +77,45 @@ export async function loginUser({ email, password }) {
   const user = sanitizeUser(row);
   return { user, token: signToken(user) };
 }
+
+export async function updateUserProfile(userId, { name, current_password, new_password }) {
+  const existing = await query(
+    `SELECT id, email, password_hash, name, role, is_active, is_premium, balance_xu, created_at
+     FROM users WHERE id = $1`,
+    [userId]
+  );
+  if (existing.rowCount === 0) {
+    const err = new Error('Không tìm thấy tài khoản');
+    err.status = 404;
+    throw err;
+  }
+
+  const row = existing.rows[0];
+  let nextPasswordHash = row.password_hash;
+
+  if (new_password) {
+    if (!current_password) {
+      const err = new Error('Vui lòng nhập mật khẩu hiện tại');
+      err.status = 400;
+      throw err;
+    }
+    const ok = await bcrypt.compare(current_password, row.password_hash);
+    if (!ok) {
+      const err = new Error('Mật khẩu hiện tại không chính xác');
+      err.status = 400;
+      throw err;
+    }
+    nextPasswordHash = await bcrypt.hash(new_password, 10);
+  }
+
+  const nextName = name ? name.trim() : row.name;
+  const updated = await query(
+    `UPDATE users
+     SET name = $1, password_hash = $2
+     WHERE id = $3
+     RETURNING id, email, name, role, is_active, is_premium, balance_xu, created_at`,
+    [nextName, nextPasswordHash, userId]
+  );
+
+  return { user: sanitizeUser(updated.rows[0]) };
+}

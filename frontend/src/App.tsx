@@ -9,6 +9,7 @@ import { ReviewPage } from './pages/ReviewPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { LawSearchPage } from './pages/LawSearchPage';
 import { LawDetailPage } from './pages/LawDetailPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { SharedReviewPage } from './pages/SharedReviewPage';
 import { isAdminSubdomain } from './utils/subdomain';
 
@@ -62,6 +63,16 @@ export function App() {
                   </ProtectedRoute>
                 }
               />
+              <Route
+                path="/cai-dat"
+                element={
+                  <ProtectedRoute requiredRole="admin">
+                    <MainLayout>
+                      <SettingsPage />
+                    </MainLayout>
+                  </ProtectedRoute>
+                }
+              />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           ) : (
@@ -110,6 +121,16 @@ export function App() {
                 }
               />
               <Route path="/laws" element={<Navigate to="/tra-cuu-van-ban" replace />} />
+              <Route
+                path="/cai-dat"
+                element={
+                  <ProtectedRoute>
+                    <MainLayout>
+                      <SettingsPage />
+                    </MainLayout>
+                  </ProtectedRoute>
+                }
+              />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           )}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { PanelLeftClose, PanelLeftOpen, Shield } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, Settings, Shield } from 'lucide-react';
 import { AppShell, Badge, Button, StatusPill, ThemeToggle, type NavItem } from '@mtdd/ui';
 import { useAuth } from '../contexts/AuthContext';
 import { isAdminRole } from '../types/auth';
@@ -105,24 +105,38 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
       }
       navItems={navItems}
       sidebarFooter={
-        <Button
-          variant="ghost"
-          size="sm"
-          className="w-full justify-start gap-2"
-          onClick={() => setCollapsed((prev) => !prev)}
-          title={collapsed ? 'Mở rộng sidebar' : 'Thu gọn sidebar'}
-        >
-          {collapsed ? (
-            <PanelLeftOpen className="h-4 w-4 shrink-0" />
-          ) : (
-            <PanelLeftClose className="h-4 w-4 shrink-0" />
-          )}
-          {!collapsed && <span>Thu gọn sidebar</span>}
-        </Button>
+        <div className="space-y-1">
+          <Button
+            variant={location.pathname.startsWith('/cai-dat') ? 'soft' : 'ghost'}
+            size="sm"
+            className="w-full justify-start gap-2"
+            onClick={() => navigate('/cai-dat')}
+            title="Cài đặt"
+          >
+            <Settings className="h-4 w-4 shrink-0" />
+            {!collapsed && <span>Cài đặt</span>}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start gap-2"
+            onClick={() => setCollapsed((prev) => !prev)}
+            title={collapsed ? 'Mở rộng sidebar' : 'Thu gọn sidebar'}
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="h-4 w-4 shrink-0" />
+            ) : (
+              <PanelLeftClose className="h-4 w-4 shrink-0" />
+            )}
+            {!collapsed && <span>Thu gọn sidebar</span>}
+          </Button>
+        </div>
       }
       topbarLeft={
         <div className="text-sm font-medium opacity-80">
-          {location.pathname.startsWith('/tra-cuu-van-ban')
+          {location.pathname.startsWith('/cai-dat')
+            ? 'Cài đặt tài khoản'
+            : location.pathname.startsWith('/tra-cuu-van-ban')
             ? 'Tra cứu Văn bản Pháp luật'
             : location.pathname.startsWith('/phan-tich-hop-dong')
             ? 'Phân tích & Rà soát Hợp đồng'

@@ -979,3 +979,25 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.49s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 55 — 2027-01-01 20:25 (Thêm trang Cài đặt tài khoản cho User ngay trên nút thu gọn sidebar)
+
+### 1. Mục tiêu phiên
+- Bổ sung trang Cài đặt cá nhân (`/cai-dat`) cho phép mọi người dùng (bao gồm `user` thường) tự đổi tên hiển thị, đổi mật khẩu và chỉnh giao diện Sáng/Tối; đặt nút **Cài đặt** ngay phía trên nút **Thu gọn sidebar** ở `sidebarFooter`.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`authService.js`](file:///d:/LAW_WEB/backend/src/services/authService.js): Thêm `updateUserProfile(userId, { name, current_password, new_password })` (kiểm tra mật khẩu hiện tại bằng `bcryptjs` khi đổi mật khẩu).
+  - Sửa [`authRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/authRoutes.js): Thêm route `PATCH /api/auth/me` (qua `requireAuth`, validate bằng `zod`).
+- **Frontend:**
+  - Sửa [`authApi.ts`](file:///d:/LAW_WEB/frontend/src/api/authApi.ts) & [`AuthContext.tsx`](file:///d:/LAW_WEB/frontend/src/contexts/AuthContext.tsx): Thêm `updateMeApi` và `updateUser`.
+  - Tạo mới [`SettingsPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/SettingsPage.tsx): Giao diện đổi tên hiển thị, đổi mật khẩu (có nút hiện/ẩn) và chuyển chế độ Sáng/Tối.
+  - Sửa [`App.tsx`](file:///d:/LAW_WEB/frontend/src/App.tsx) & [`MainLayout.tsx`](file:///d:/LAW_WEB/frontend/src/components/MainLayout.tsx): Đăng ký route `/cai-dat` (cho cả User và Admin) và thêm nút **Cài đặt** ngay phía trên nút **Thu gọn sidebar** trong `sidebarFooter`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check` cho `authService.js` & `authRoutes.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 16.22s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
