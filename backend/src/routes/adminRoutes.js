@@ -13,7 +13,7 @@ import {
 } from '../services/adminService.js';
 import { listProviderModels, testProviderConnection } from '../services/aiProviderService.js';
 import {
-  convertDocToPdf,
+  extractDocText,
   extractDocxPages,
   extractPdfPages,
   ocrPdfWithGemini,
@@ -203,16 +203,14 @@ router.post('/laws/upload', uploadLawFile.single('file'), async (req, res, next)
           const pages = await extractDocxPages(req.file.path);
           contentText = pages.map((p) => p.text).filter(Boolean).join('\n\n');
         } else if (ext === '.doc') {
-          sendEvent({ stage: 'extracting', percent: 42, message: 'Đang chuyển đổi định dạng .doc để trích xuất chữ...' });
-          const convertedPdf = await convertDocToPdf(req.file.path);
-          if (!convertedPdf) {
+          sendEvent({ stage: 'extracting', percent: 42, message: 'Đang trích xuất nội dung file .doc...' });
+          contentText = await extractDocText(req.file.path);
+          if (contentText.length < 10) {
             return fail(
               400,
-              'Định dạng .doc cũ cần LibreOffice để đọc. Vui lòng lưu file sang .docx/.pdf hoặc dán nội dung vào ô bên dưới.'
+              'Không trích xuất được chữ từ file .doc này. Vui lòng thử lưu sang .docx/.pdf hoặc dán nội dung vào ô bên dưới.'
             );
           }
-          const pages = await extractPdfPages(convertedPdf);
-          contentText = pages.map((p) => p.text).filter(Boolean).join('\n\n');
         } else {
           const raw = await fs.readFile(req.file.path, 'utf8');
           contentText =

@@ -4,9 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import * as cheerio from 'cheerio';
 import mammoth from 'mammoth';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { v4 as uuidv4 } from 'uuid';
+import WordExtractor from 'word-extractor';
 import { env } from '../config/env.js';
 import { query } from '../config/db.js';
 import { getProviderConfig } from './aiProviderService.js';
@@ -14,6 +16,57 @@ import { getProviderConfig } from './aiProviderService.js';
 const execFileAsync = promisify(execFile);
 
 const pdfsDir = path.join(env.storageDir, 'pdfs');
+const wordExtractor = new WordExtractor();
+
+export async function extractDocText(docPath) {
+  const buf = await fs.readFile(docPath);
+  const headText = buf.subarray(0, 512).toString('utf8').trimStart();
+
+  // 1. Renamed DOCX (PK zip header)
+  if (buf.length >= 2 && buf[0] === 0x50 && buf[1] === 0x4b) {
+    const res = await mammoth.extractRawText({ buffer: buf });
+    if (res.value && res.value.trim().length >= 10) {
+      return res.value.trim();
+    }
+  }
+
+  // 2. HTML / MHTML / XML saved with .doc extension (very common on VN law portals)
+  if (/^(?:<!doctype|<html|<xml|<meta|<head|<body|MIME-Version:)/i.test(headText)) {
+    const rawHtml = buf.toString('utf8');
+    const $ = cheerio.load(rawHtml);
+    $('script, style').remove();
+    const text = $('body').text() || $.text();
+    const cleaned = text.replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    if (cleaned.length >= 10) {
+      return cleaned;
+    }
+  }
+
+  // 3. Binary Word 97-2003 (.doc OLE2) via pure JS word-extractor
+  try {
+    const extracted = await wordExtractor.extract(buf);
+    const parts = [extracted.getHeaders(), extracted.getBody(), extracted.getFootnotes(), extracted.getEndnotes()]
+      .filter(Boolean)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const combined = parts.join('\n\n').trim();
+    if (combined.length >= 10) {
+      return combined;
+    }
+  } catch (err) {
+    console.warn('[DocumentService] word-extractor failed, falling back to LibreOffice:', err.message);
+  }
+
+  // 4. Fallback to LibreOffice if installed
+  const convertedPdf = await convertDocToPdf(docPath);
+  if (!convertedPdf) return '';
+  try {
+    const pages = await extractPdfPages(convertedPdf);
+    return pages.map((p) => p.text).filter(Boolean).join('\n\n').trim();
+  } finally {
+    await fs.unlink(convertedPdf).catch(() => {});
+  }
+}
 
 export async function convertDocToPdf(inputPath) {
   await fs.mkdir(pdfsDir, { recursive: true });

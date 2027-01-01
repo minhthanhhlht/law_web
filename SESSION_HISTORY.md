@@ -1017,3 +1017,22 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.78s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 57 — 2027-01-01 20:40 (Hỗ trợ đọc trực tiếp file `.doc` cũ không cần LibreOffice)
+
+### 1. Mục tiêu phiên
+- Khắc phục lỗi `Định dạng .doc cũ cần LibreOffice để đọc` khi nạp các văn bản pháp luật đuôi `.doc` (Word 97-2003 hoặc HTML/XML/DOCX đổi đuôi `.doc` tải từ cổng pháp luật).
+
+### 2. Chi tiết thay đổi theo từng file
+- **Cài package:** `word-extractor` trong `backend/package.json`.
+- **Backend:**
+  - Sửa [`documentService.js`](file:///d:/LAW_WEB/backend/src/services/documentService.js): Thêm hàm `extractDocText` tự động xử lý cả 4 trường hợp của file `.doc`: (1) DOCX đổi đuôi (qua `mammoth`), (2) HTML/MHTML/XML lưu đuôi `.doc` (qua `cheerio`), (3) Word 97-2003 binary OLE2 (qua `word-extractor` thuần JS), và (4) fallback LibreOffice nếu cần.
+  - Sửa [`adminRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/adminRoutes.js): Dùng `extractDocText` thay cho `convertDocToPdf` khi nạp file `.doc` vào Kho Luật.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check` cho `documentService.js` & `adminRoutes.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.79s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
