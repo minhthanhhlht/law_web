@@ -122,9 +122,9 @@ router.post('/ai-settings/:provider/models', async (req, res) => {
   }
 });
 
-router.get('/users', async (_req, res, next) => {
+router.get('/users', async (req, res, next) => {
   try {
-    const items = await listUsers();
+    const items = await listUsers(req.user);
     res.json({ items });
   } catch (err) {
     next(err);

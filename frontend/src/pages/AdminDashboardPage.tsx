@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
+  Avatar,
   Badge,
   Button,
   Card,
@@ -66,6 +67,7 @@ export function AdminDashboardPage() {
 
   const [users, setUsers] = useState<AuthUser[]>([]);
   const [createUserOpen, setCreateUserOpen] = useState(false);
+  const [viewProfileUser, setViewProfileUser] = useState<AuthUser | null>(null);
   const [newUserName, setNewUserName] = useState('');
   const [newUserEmail, setNewUserEmail] = useState('');
   const [newUserPassword, setNewUserPassword] = useState('');
@@ -845,24 +847,43 @@ export function AdminDashboardPage() {
                   key={u.id}
                   className="rounded-lg border p-3 flex flex-wrap items-center justify-between gap-3"
                 >
-                  <div>
-                    <div className="font-medium text-sm">
-                      {u.name} <span className="opacity-60">({u.email})</span>
-                    </div>
-                    <div className="flex items-center gap-2 mt-1">
-                      <Badge
-                        tone={
-                          u.role === 'super' ? 'primary' : u.role === 'admin' ? 'info' : 'slate'
-                        }
-                      >
-                        {u.role.toUpperCase()}
-                      </Badge>
-                      <Badge tone={u.is_active ? 'success' : 'danger'}>
-                        {u.is_active ? 'Đang hoạt động' : 'Đã khóa'}
-                      </Badge>
+                  <div className="flex items-center gap-3">
+                    {currentUser?.role === 'super' && (
+                      <Avatar src={u.avatar_url || undefined} name={u.name} size="sm" />
+                    )}
+                    <div>
+                      <div className="font-medium text-sm">
+                        {u.name} <span className="opacity-60">({u.email})</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 mt-1">
+                        <Badge
+                          tone={
+                            u.role === 'super' ? 'primary' : u.role === 'admin' ? 'info' : 'slate'
+                          }
+                        >
+                          {u.role.toUpperCase()}
+                        </Badge>
+                        <Badge tone={u.is_active ? 'success' : 'danger'}>
+                          {u.is_active ? 'Đang hoạt động' : 'Đã khóa'}
+                        </Badge>
+                        {currentUser?.role === 'super' && (u.company || u.phone) && (
+                          <span className="text-xs opacity-65">
+                            {[u.position, u.company, u.phone].filter(Boolean).join(' · ')}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
+                    {currentUser?.role === 'super' && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setViewProfileUser(u)}
+                      >
+                        Xem Profile
+                      </Button>
+                    )}
                     {isSelf ? (
                       <Badge tone="slate">Tài khoản hiện tại</Badge>
                     ) : isProtectedSuper ? (
@@ -958,6 +979,81 @@ export function AdminDashboardPage() {
             </Button>
           </div>
         </form>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(viewProfileUser)}
+        onClose={() => setViewProfileUser(null)}
+        title="Hồ sơ chi tiết tài khoản"
+        description={viewProfileUser ? `${viewProfileUser.name} (${viewProfileUser.email})` : ''}
+        size="md"
+      >
+        {viewProfileUser && (
+          <div className="space-y-4 text-sm">
+            <div className="flex items-center gap-4 pb-3 border-b border-zinc-200 dark:border-zinc-800">
+              <Avatar
+                src={viewProfileUser.avatar_url || undefined}
+                name={viewProfileUser.name}
+                size="lg"
+              />
+              <div className="space-y-1">
+                <div className="font-semibold text-base">{viewProfileUser.name}</div>
+                <div className="text-xs opacity-75">{viewProfileUser.email}</div>
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  <Badge
+                    tone={
+                      viewProfileUser.role === 'super'
+                        ? 'primary'
+                        : viewProfileUser.role === 'admin'
+                        ? 'info'
+                        : 'slate'
+                    }
+                  >
+                    {viewProfileUser.role.toUpperCase()}
+                  </Badge>
+                  <Badge tone={viewProfileUser.is_active ? 'success' : 'danger'}>
+                    {viewProfileUser.is_active ? 'Đang hoạt động' : 'Đã khóa'}
+                  </Badge>
+                  {viewProfileUser.is_premium && <Badge tone="warning">Premium</Badge>}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800 p-2.5">
+                <div className="opacity-60">Số điện thoại</div>
+                <div className="font-medium text-sm mt-0.5">
+                  {viewProfileUser.phone || 'Chưa cập nhật'}
+                </div>
+              </div>
+              <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800 p-2.5">
+                <div className="opacity-60">Ngày tham gia</div>
+                <div className="font-medium text-sm mt-0.5">
+                  {new Date(viewProfileUser.created_at).toLocaleString('vi-VN')}
+                </div>
+              </div>
+              <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800 p-2.5">
+                <div className="opacity-60">Công ty / Tổ chức</div>
+                <div className="font-medium text-sm mt-0.5">
+                  {viewProfileUser.company || 'Chưa cập nhật'}
+                </div>
+              </div>
+              <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800 p-2.5">
+                <div className="opacity-60">Chức vụ</div>
+                <div className="font-medium text-sm mt-0.5">
+                  {viewProfileUser.position || 'Chưa cập nhật'}
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800 p-2.5 text-xs">
+              <div className="opacity-60">Giới thiệu / Ghi chú</div>
+              <div className="mt-1 whitespace-pre-wrap text-sm">
+                {viewProfileUser.bio || 'Chưa cập nhật'}
+              </div>
+            </div>
+          </div>
+        )}
       </Dialog>
     </div>
   );

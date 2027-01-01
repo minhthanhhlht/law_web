@@ -80,9 +80,13 @@ export async function updateAiSetting(provider, data, adminUserId) {
   }
 }
 
-export async function listUsers() {
+export async function listUsers(actorUser = null) {
+  const isSuper = actorUser?.role === 'super';
+  const columns = isSuper
+    ? 'id, email, name, role, is_active, is_premium, balance_xu, phone, company, position, bio, avatar_url, created_at'
+    : 'id, email, name, role, is_active, is_premium, balance_xu, created_at';
   const res = await query(
-    `SELECT id, email, name, role, is_active, is_premium, balance_xu, created_at
+    `SELECT ${columns}
      FROM users
      ORDER BY created_at DESC`
   );

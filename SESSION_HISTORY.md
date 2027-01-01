@@ -1259,3 +1259,22 @@
 - `node --check backend/src/services/aiDebateService.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 16.78s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 69 — 2027-01-01 22:01 (Cho phép tài khoản Super xem toàn bộ thông tin Profile của tất cả tài khoản)
+
+### 1. Mục tiêu phiên
+- Cho phép tài khoản `super` xem đầy đủ thông tin hồ sơ chi tiết (`avatar_url`, `phone`, `company`, `position`, `bio`, `created_at`, trạng thái...) của mọi tài khoản trong trang Quản lý tài khoản; tài khoản `admin` dưới cấp vẫn chỉ thấy thông tin cơ bản.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`adminService.js`](file:///d:/LAW_WEB/backend/src/services/adminService.js) & [`adminRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/adminRoutes.js): Cập nhật `listUsers(actorUser)` chỉ trả thêm `phone, company, position, bio, avatar_url` khi `actorUser.role === 'super'`.
+- **Frontend:**
+  - Sửa [`AdminDashboardPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/AdminDashboardPage.tsx): Với tài khoản `super`, hiển thị Avatar + thông tin tóm tắt công tác ở danh sách tài khoản và thêm nút **Xem Profile** mở Dialog hiển thị toàn bộ thông tin hồ sơ chi tiết.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check` cho `adminService.js` & `adminRoutes.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.40s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
