@@ -1391,3 +1391,19 @@
 - `node --check` cho `aiChatService.js`, `chatRoutes.js`, `reviewRoutes.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.92s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 76 — 2027-01-01 22:40 (Thêm ô tìm kiếm trong Lịch sử Hỏi đáp Pháp lý)
+
+### 1. Mục tiêu phiên
+- Bổ sung thanh tìm kiếm theo tên cuộc trò chuyện trong Drawer **Lịch sử hỏi đáp pháp lý** (`ChatPage`).
+
+### 2. Chi tiết thay đổi theo từng file
+- **Frontend:**
+  - Sửa [`ChatPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ChatPage.tsx): Thêm `SearchInput` và `historyQuery` lọc danh sách cuộc trò chuyện trong Drawer Lịch sử.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 15.38s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

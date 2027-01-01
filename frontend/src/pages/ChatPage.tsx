@@ -15,6 +15,7 @@ import {
   EmptyState,
   Input,
   PageHeader,
+  SearchInput,
   SegmentedControl,
   Switch,
   useToast,
@@ -57,6 +58,7 @@ export function ChatPage() {
   const [focusModalOpen, setFocusModalOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [history, setHistory] = useState<ChatConversationSummary[]>([]);
+  const [historyQuery, setHistoryQuery] = useState('');
   const [renameTarget, setRenameTarget] = useState<ChatConversationSummary | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [renaming, setRenaming] = useState(false);
@@ -442,13 +444,33 @@ export function ChatPage() {
         open={historyOpen}
         onClose={() => setHistoryOpen(false)}
         title="Lịch sử hỏi đáp pháp lý"
+        description="Tìm kiếm, ghim, đổi tên hoặc xóa cuộc trò chuyện"
         size="md"
       >
-        <div className="space-y-2">
-          {history.length === 0 ? (
-            <EmptyState title="Chưa có lịch sử" description="Bạn chưa đặt câu hỏi nào." />
-          ) : (
-            history.map((item) => (
+        <div className="space-y-3">
+          <SearchInput
+            value={historyQuery}
+            onChange={setHistoryQuery}
+            placeholder="Tìm theo tên cuộc trò chuyện..."
+          />
+          {(() => {
+            const q = historyQuery.trim().toLowerCase();
+            const filtered = q
+              ? history.filter((item) => item.title.toLowerCase().includes(q))
+              : history;
+            if (filtered.length === 0) {
+              return (
+                <EmptyState
+                  title={history.length === 0 ? 'Chưa có lịch sử' : 'Không tìm thấy cuộc trò chuyện phù hợp'}
+                  description={
+                    history.length === 0
+                      ? 'Bạn chưa đặt câu hỏi nào.'
+                      : 'Thử tìm với từ khóa khác.'
+                  }
+                />
+              );
+            }
+            return filtered.map((item) => (
               <div
                 key={item.id}
                 className="rounded-lg border border-zinc-200/80 dark:border-zinc-800 p-3 hover:bg-black/5 dark:hover:bg-white/5 flex items-center justify-between gap-2"
@@ -519,8 +541,8 @@ export function ChatPage() {
                   />
                 </div>
               </div>
-            ))
-          )}
+            ));
+          })()}
         </div>
       </Drawer>
 
