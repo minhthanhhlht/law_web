@@ -130,6 +130,7 @@ export async function uploadAdminLawApi(
     type?: string;
     agency?: string;
     eff_status: number;
+    issued_on?: string;
     effective_from?: string;
     replaces_number?: string;
     content_text?: string;
@@ -254,6 +255,7 @@ export async function uploadAdminLawApi(
       if (payload.type) formData.append('type', payload.type);
       if (payload.agency) formData.append('agency', payload.agency);
       formData.append('eff_status', String(payload.eff_status));
+      if (payload.issued_on) formData.append('issued_on', payload.issued_on);
       if (payload.effective_from) formData.append('effective_from', payload.effective_from);
       if (payload.replaces_number) formData.append('replaces_number', payload.replaces_number);
       if (payload.content_text) formData.append('content_text', payload.content_text);

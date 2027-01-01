@@ -922,3 +922,24 @@
 - `node --check backend/src/services/lawSyncService.js` & `node --check backend/src/routes/adminRoutes.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 15.63s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 52 — 2027-01-01 20:11 (Tự động trích xuất Ngày ban hành `issued_on` & Ngày hiệu lực `effective_from` từ văn bản)
+
+### 1. Mục tiêu phiên
+- Khi upload file hoặc đồng bộ văn bản từ cổng công khai mà người dùng không nhập tay, tự động đọc ngày ban hành (`issued_on`) và ngày có hiệu lực (`effective_from`) trực tiếp từ nội dung văn bản thay vì rơi về ngày upload (`created_at`).
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`lawRagService.js`](file:///d:/LAW_WEB/backend/src/services/lawRagService.js): Thêm `extractIssuedOnFromText` (nhận diện dòng địa danh `Hà Nội, ngày ... tháng ... năm ...`, câu `thông qua/ban hành ngày ...` hoặc `ngày dd/mm/yyyy`) và `extractEffectiveFromText` (`có hiệu lực thi hành từ ngày ...`); lưu `issued_on` & `effective_from` vào `law_documents`.
+  - Sửa [`lawSyncService.js`](file:///d:/LAW_WEB/backend/src/services/lawSyncService.js): Tách riêng `issued_on` (`Ngày ban hành`) và `effective_from` (`Ngày có hiệu lực`) từ metadata trang nguồn `vanban.chinhphu.vn`.
+  - Sửa [`adminRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/adminRoutes.js): Bổ sung `issued_on` vào `lawUploadSchema`.
+- **Frontend:**
+  - Sửa [`adminApi.ts`](file:///d:/LAW_WEB/frontend/src/api/adminApi.ts) & [`AdminDashboardPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/AdminDashboardPage.tsx): Bổ sung ô `Ngày ban hành (tự lấy từ file nếu trống)` trong form Nạp Kho Luật.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check` cho `lawRagService.js`, `lawSyncService.js`, `adminRoutes.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 15.86s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

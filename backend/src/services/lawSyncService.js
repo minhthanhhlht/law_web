@@ -115,7 +115,8 @@ async function parseChinhPhuDetail(detailUrl) {
   });
 
   const number = meta['số ký hiệu'] || meta['số hiệu'] || $('title').text().split('của')[0]?.trim() || '';
-  const issuedDate = normalizeDateIso(meta['ngày ban hành'] || meta['ngày có hiệu lực']);
+  const issuedOn = normalizeDateIso(meta['ngày ban hành']);
+  const effectiveFrom = normalizeDateIso(meta['ngày có hiệu lực']);
   const agency = meta['cơ quan ban hành'] || 'Chính phủ';
   const rawType = meta['loại văn bản'] || '';
   const summary = meta['trích yếu'] || $('title').text().trim();
@@ -157,7 +158,8 @@ async function parseChinhPhuDetail(detailUrl) {
     type: normalizeDocType(rawType, title),
     agency,
     eff_status: effStatus,
-    effective_from: issuedDate,
+    issued_on: issuedOn,
+    effective_from: effectiveFrom,
     content_text: contentText,
   };
 }

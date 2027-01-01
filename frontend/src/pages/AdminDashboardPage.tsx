@@ -81,6 +81,7 @@ export function AdminDashboardPage() {
   const [lawType, setLawType] = useState('Luật');
   const [lawAgency, setLawAgency] = useState('Quốc hội');
   const [lawStatus, setLawStatus] = useState('1');
+  const [lawIssuedOn, setLawIssuedOn] = useState('');
   const [lawEffectiveFrom, setLawEffectiveFrom] = useState('');
   const [lawReplacesNumber, setLawReplacesNumber] = useState('');
   const [lawFiles, setLawFiles] = useState<File[]>([]);
@@ -283,6 +284,7 @@ export function AdminDashboardPage() {
           type: lawType,
           agency: lawAgency,
           eff_status: Number(lawStatus),
+          issued_on: lawIssuedOn || undefined,
           effective_from: lawEffectiveFrom || undefined,
           replaces_number: lawReplacesNumber || undefined,
           content_text: lawContent,
@@ -293,6 +295,7 @@ export function AdminDashboardPage() {
       setLawRef('');
       setLawNumber('');
       setLawTitle('');
+      setLawIssuedOn('');
       setLawEffectiveFrom('');
       setLawReplacesNumber('');
       setLawFiles([]);
@@ -715,7 +718,7 @@ export function AdminDashboardPage() {
                     />
                   </Field>
                 </div>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <Field label="Trạng thái hiệu lực">
                     <Select
                       value={lawStatus}
@@ -727,7 +730,14 @@ export function AdminDashboardPage() {
                       ]}
                     />
                   </Field>
-                  <Field label="Ngày có hiệu lực">
+                  <Field label="Ngày ban hành (tự lấy từ file nếu trống)">
+                    <Input
+                      type="date"
+                      value={lawIssuedOn}
+                      onChange={(e) => setLawIssuedOn(e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Ngày có hiệu lực (tự lấy nếu trống)">
                     <Input
                       type="date"
                       value={lawEffectiveFrom}

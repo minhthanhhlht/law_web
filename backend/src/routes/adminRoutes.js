@@ -54,6 +54,7 @@ const lawUploadSchema = z.object({
   type: z.string().optional().default('Luật'),
   agency: z.string().optional().default('Quốc hội'),
   eff_status: z.coerce.number().int().min(0).max(2).optional().default(1),
+  issued_on: z.string().optional().nullable(),
   effective_from: z.string().optional().nullable(),
   replaces_number: z.string().optional().nullable(),
   content_text: z.string().optional().default(''),

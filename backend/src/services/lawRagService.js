@@ -68,6 +68,52 @@ function splitLawIntoUnits(contentText) {
   return units;
 }
 
+function toIsoDate(day, month, year) {
+  const d = Number(day);
+  const m = Number(month);
+  const y = Number(year);
+  if (!Number.isInteger(d) || !Number.isInteger(m) || !Number.isInteger(y)) return null;
+  if (y < 1945 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+export function extractIssuedOnFromText(text) {
+  if (!text) return null;
+  const head = text.slice(0, 4000);
+  const tail = text.slice(-3000);
+  const sample = `${head}\n${tail}`;
+
+  const patterns = [
+    /(?:Hà\s*Nội|TP\.?\s*Hồ\s*Chí\s*Minh|Thành\s*phố\s*Hồ\s*Chí\s*Minh|Đà\s*Nẵng|Cần\s*Thơ|Hải\s*Phòng|[^\n,]{2,35}),\s*ngày\s+(\d{1,2})\s+tháng\s+(\d{1,2})\s+năm\s+(\d{4})/i,
+    /(?:thông\s*qua|ban\s*hành)\s+ngày\s+(\d{1,2})\s+tháng\s+(\d{1,2})\s+năm\s+(\d{4})/i,
+    /\bngày\s+(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b/i,
+  ];
+
+  for (const re of patterns) {
+    const m = sample.match(re);
+    if (m) {
+      const iso = toIsoDate(m[1], m[2], m[3]);
+      if (iso) return iso;
+    }
+  }
+  return null;
+}
+
+export function extractEffectiveFromText(text) {
+  if (!text) return null;
+  const tail = text.slice(-4500);
+  const m1 = tail.match(
+    /có\s+hiệu\s+lực\s+(?:thi\s+hành\s+)?(?:kể\s+)?từ\s+ngày\s+(\d{1,2})\s+tháng\s+(\d{1,2})\s+năm\s+(\d{4})/i
+  );
+  if (m1) return toIsoDate(m1[1], m1[2], m1[3]);
+
+  const m2 = tail.match(
+    /có\s+hiệu\s+lực\s+(?:thi\s+hành\s+)?(?:kể\s+)?từ\s+ngày\s+(\d{1,2})[/-](\d{1,2})[/-](\d{4})/i
+  );
+  if (m2) return toIsoDate(m2[1], m2[2], m2[3]);
+  return null;
+}
+
 export async function ingestLawDocument({
   ref,
   number,
@@ -75,30 +121,45 @@ export async function ingestLawDocument({
   type = 'Luật',
   agency = 'Quốc hội',
   eff_status = 1,
+  issued_on = null,
   effective_from = null,
   replaces_number = null,
   content_text,
   onProgress,
 }) {
+  const resolvedIssuedOn = (issued_on || '').trim() || extractIssuedOnFromText(content_text);
+  const resolvedEffectiveFrom = (effective_from || '').trim() || extractEffectiveFromText(content_text);
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     onProgress?.({ stage: 'indexing', percent: 60, message: 'Đang lưu thông tin văn bản vào cơ sở dữ liệu...' });
 
     const docRes = await client.query(
-      `INSERT INTO law_documents (ref, number, title, type, agency, eff_status, effective_from, html_content)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      `INSERT INTO law_documents (ref, number, title, type, agency, eff_status, issued_on, effective_from, html_content)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        ON CONFLICT (ref) DO UPDATE
        SET number = EXCLUDED.number,
            title = EXCLUDED.title,
            type = EXCLUDED.type,
            agency = EXCLUDED.agency,
            eff_status = EXCLUDED.eff_status,
-           effective_from = EXCLUDED.effective_from,
+           issued_on = COALESCE(EXCLUDED.issued_on, law_documents.issued_on),
+           effective_from = COALESCE(EXCLUDED.effective_from, law_documents.effective_from),
            html_content = EXCLUDED.html_content,
            updated_at = NOW()
        RETURNING *`,
-      [ref.trim(), number.trim(), title.trim(), type, agency, eff_status, effective_from || null, content_text]
+      [
+        ref.trim(),
+        number.trim(),
+        title.trim(),
+        type,
+        agency,
+        eff_status,
+        resolvedIssuedOn || null,
+        resolvedEffectiveFrom || null,
+        content_text,
+      ]
     );
 
     const doc = docRes.rows[0];
@@ -144,7 +205,7 @@ export async function ingestLawDocument({
         await client.query(
           `INSERT INTO law_relations (source_doc_id, target_doc_id, kind, whole, effective_from)
            VALUES ($1, $2, 'replaces', TRUE, $3)`,
-          [doc.id, targetId, effective_from || null]
+          [doc.id, targetId, resolvedEffectiveFrom || null]
         );
         await client.query(
           'UPDATE law_documents SET eff_status = 0, updated_at = NOW() WHERE id = $1',
