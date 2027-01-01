@@ -1472,3 +1472,19 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.32s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 81 — 2027-01-01 22:55 (Chuyển icon ghim sang màu trung tính)
+
+### 1. Mục tiêu phiên
+- Bỏ màu vàng trên biểu tượng ghim (`Pin`) ở danh sách cuộc trò chuyện và phiên rà soát, đổi sang nét trung tính đồng bộ với giao diện.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Frontend:**
+  - Sửa [`ChatPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ChatPage.tsx) & [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx): Đổi `text-amber-500 fill-amber-500` sang `text-zinc-500 dark:text-zinc-400`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 19.35s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

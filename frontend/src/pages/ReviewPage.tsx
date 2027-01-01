@@ -839,7 +839,7 @@ export function ReviewPage() {
                     className="flex-1 min-w-0 text-left cursor-pointer"
                   >
                     <div className="font-medium text-sm truncate flex items-center gap-1.5">
-                      {item.is_pinned && <Pin className="h-3.5 w-3.5 text-amber-500 shrink-0 fill-amber-500" />}
+                      {item.is_pinned && <Pin className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400 shrink-0" />}
                       <span className="truncate">{item.title}</span>
                     </div>
                     <div className="text-xs opacity-60 truncate">{item.original_filename}</div>

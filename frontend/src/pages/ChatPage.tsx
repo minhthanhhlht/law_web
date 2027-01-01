@@ -344,7 +344,7 @@ export function ChatPage() {
                   onClick={() => handleLoadConversation(item.id)}
                   className="flex-1 min-w-0 text-left cursor-pointer flex items-center gap-1.5"
                 >
-                  {item.is_pinned && <Pin className="h-3.5 w-3.5 text-amber-500 shrink-0 fill-amber-500" />}
+                  {item.is_pinned && <Pin className="h-3.5 w-3.5 text-zinc-500 dark:text-zinc-400 shrink-0" />}
                   <span className="text-xs font-medium truncate">{item.title}</span>
                 </button>
                 <Dropdown
