@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button, ChatComposer, ChatMessage, ChatTypingIndicator } from '@mtdd/ui';
 import type { ReviewMessage } from '../types/review';
 
@@ -16,6 +16,13 @@ export function ReviewChatPanel({
   onStop,
 }: ReviewChatPanelProps) {
   const [input, setInput] = useState('');
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: streaming ? 'auto' : 'smooth' });
+  }, [messages, streaming]);
 
   function handleSend() {
     const trimmed = input.trim();
@@ -35,7 +42,7 @@ export function ReviewChatPanel({
         )}
       </div>
 
-      <div className="max-h-64 overflow-y-auto space-y-2 pr-1">
+      <div ref={scrollRef} className="max-h-64 overflow-y-auto space-y-2 pr-1">
         {messages.map((m, idx) => (
           <ChatMessage key={m.id || idx} role={m.role} content={m.content} />
         ))}

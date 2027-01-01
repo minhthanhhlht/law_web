@@ -1052,3 +1052,21 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 22.00s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 59 — 2027-01-01 20:50 (Tự động cuộn xuống dưới cùng ở toàn bộ các khung hỏi đáp AI)
+
+### 1. Mục tiêu phiên
+- Đảm bảo tất cả các giao diện hỏi đáp AI đều tự động cuộn xuống dưới cùng khi có tin nhắn mới, khi AI đang stream câu trả lời hoặc khi mở lại từ Lịch sử.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Frontend:**
+  - Sửa [`ChatPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ChatPage.tsx): Thêm `chatScrollRef` và `useEffect` tự động cuộn khung hội thoại xuống đáy theo `[messages, streaming, progressLabel]`.
+  - Sửa [`ReviewChatPanel.tsx`](file:///d:/LAW_WEB/frontend/src/components/ReviewChatPanel.tsx): Thêm `scrollRef` và `useEffect` tự động cuộn khung chat xuống đáy theo `[messages, streaming]`.
+  - (Kiểm tra [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx) đã có sẵn `chatEndRef.current?.scrollIntoView` hoạt động ổn định.)
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 16.92s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

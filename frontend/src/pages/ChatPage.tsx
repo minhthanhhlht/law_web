@@ -56,6 +56,13 @@ export function ChatPage() {
 
   const abortRef = useRef<AbortController | null>(null);
   const streamIdRef = useRef<string>('');
+  const chatScrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const el = chatScrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: streaming ? 'auto' : 'smooth' });
+  }, [messages, streaming, progressLabel]);
 
   useEffect(() => {
     getOrCreateAnonymousId()
@@ -262,7 +269,7 @@ export function ChatPage() {
       {/* Khung hội thoại */}
       <Card>
         <CardContent className="pt-4 space-y-4">
-          <div className="min-h-[360px] max-h-[55vh] overflow-y-auto space-y-3 pr-1">
+          <div ref={chatScrollRef} className="min-h-[360px] max-h-[55vh] overflow-y-auto space-y-3 pr-1">
             {messages.length === 0 ? (
               <EmptyState
                 title="Đặt câu hỏi pháp lý bất kỳ"
