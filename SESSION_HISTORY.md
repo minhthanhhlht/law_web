@@ -1312,3 +1312,20 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 12.98s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 72 — 2027-01-01 22:14 (Tối ưu tốc độ mở thẻ rủi ro & highlight tài liệu bên phải)
+
+### 1. Mục tiêu phiên
+- Khắc phục tình trạng chậm/khựng khi bấm mở một thẻ rủi ro để xem chi tiết và highlight bên tài liệu hợp đồng (đặc biệt với hợp đồng Word dài nhiều trang).
+
+### 2. Chi tiết thay đổi theo từng file
+- **Frontend:**
+  - Sửa [`PdfHighlightViewer.tsx`](file:///d:/LAW_WEB/frontend/src/components/PdfHighlightViewer.tsx): Tách phần render HTML Word thành `RichDocPaper = memo(...)` và bọc `PdfHighlightViewer` bằng `React.memo` để không re-render lại toàn bộ DOM HTML khi đổi điểm highlight; chạy tìm kiếm & highlight bất đồng bộ qua `requestAnimationFrame` và dừng ngay sau khi khớp khối đầu tiên (`break`).
+  - Sửa [`FindingCard.tsx`](file:///d:/LAW_WEB/frontend/src/components/FindingCard.tsx): Chỉ gọi `onLocate` khi **mở** thẻ (không chạy lại khi thu gọn thẻ) và bỏ `onMouseEnter` trên khối đề xuất sửa.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.75s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

@@ -120,8 +120,11 @@ export const FindingCard = memo(function FindingCard({
         isActive ? 'ring-2 ring-blue-500 border-blue-400' : 'hover:border-blue-400/70'
       }`}
       onClick={() => {
-        setExpanded((prev) => !prev);
-        onLocate?.(finding);
+        const nextExpanded = !expanded;
+        setExpanded(nextExpanded);
+        if (nextExpanded) {
+          onLocate?.(finding);
+        }
       }}
     >
       <CardHeader
@@ -221,19 +224,6 @@ export const FindingCard = memo(function FindingCard({
               ) : (
                 <div
                   key={idx}
-                  onMouseEnter={(e) => {
-                    e.stopPropagation();
-                    const snippetText = edit.van_ban_goc || defaultText;
-                    if (snippetText && onSelectSnippet) {
-                      onSelectSnippet({
-                        itemIndex: finding.item_index,
-                        text: snippetText,
-                        page: defaultPage,
-                        riskLevel: finding.muc_do,
-                        autoScroll: false,
-                      });
-                    }
-                  }}
                   onClick={(e) => {
                     e.stopPropagation();
                     const snippetText = edit.van_ban_goc || defaultText;
@@ -247,7 +237,7 @@ export const FindingCard = memo(function FindingCard({
                       });
                     }
                   }}
-                  title="Bấm hoặc trỏ chuột để xem vị trí trong tài liệu"
+                  title="Bấm để xem vị trí trong tài liệu"
                   className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 p-2.5 space-y-1.5 text-xs hover:border-blue-400 hover:bg-blue-500/5 transition cursor-pointer"
                 >
                   {edit.van_ban_goc && (

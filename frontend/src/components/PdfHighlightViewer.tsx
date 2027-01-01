@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { Button } from '@mtdd/ui';
 import { getAuthToken } from '../api/client';
@@ -30,7 +30,28 @@ interface PdfHighlightViewerProps {
   activeHighlight: ActiveHighlight | null;
 }
 
-export function PdfHighlightViewer({
+const RichDocPaper = memo(function RichDocPaper({
+  html,
+  scale,
+  paperRef,
+}: {
+  html: string;
+  scale: number;
+  paperRef: RefObject<HTMLDivElement | null>;
+}) {
+  return (
+    <div className="flex justify-center">
+      <div
+        ref={paperRef}
+        className="docx-paper w-full max-w-[794px] bg-white border border-zinc-200 shadow-md rounded-sm px-8 sm:px-14 py-10"
+        style={{ fontSize: `${Math.round(scale * 14)}px` }}
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+    </div>
+  );
+});
+
+export const PdfHighlightViewer = memo(function PdfHighlightViewer({
   pdfUrl,
   pages = [],
   activeHighlight,
@@ -87,48 +108,60 @@ export function PdfHighlightViewer({
       return;
     }
 
-    // Highlight matching paragraph inside rich HTML Word paper
-    const container = docPaperRef.current;
-    if (container) {
-      const prevMarks = container.querySelectorAll('[data-ai-highlight="true"]');
-      prevMarks.forEach((el) => {
-        el.removeAttribute('data-ai-highlight');
-        (el as HTMLElement).style.backgroundColor = '';
-        (el as HTMLElement).style.borderRadius = '';
-        (el as HTMLElement).style.padding = '';
-      });
+    // Highlight matching paragraph inside rich HTML Word paper asynchronously so UI click stays instant
+    const rafId = requestAnimationFrame(() => {
+      const container = docPaperRef.current;
+      if (container) {
+        const prevMarks = container.querySelectorAll('[data-ai-highlight="true"]');
+        for (let i = 0; i < prevMarks.length; i++) {
+          const el = prevMarks[i] as HTMLElement;
+          el.removeAttribute('data-ai-highlight');
+          el.style.backgroundColor = '';
+          el.style.borderRadius = '';
+          el.style.padding = '';
+        }
 
-      if (activeHighlight.text) {
-        const blocks = container.querySelectorAll('p, td, li, h1, h2, h3');
-        let firstMatch: HTMLElement | null = null;
-        blocks.forEach((block) => {
-          const text = block.textContent || '';
-          if (matchTextSnippet(text, activeHighlight.text)) {
-            const htmlEl = block as HTMLElement;
-            htmlEl.setAttribute('data-ai-highlight', 'true');
-            htmlEl.style.backgroundColor =
-              activeHighlight.riskLevel === 'Nguy hiểm'
-                ? 'rgba(239, 68, 68, 0.22)'
-                : activeHighlight.riskLevel === 'Cảnh báo'
-                ? 'rgba(245, 158, 11, 0.25)'
-                : 'rgba(16, 185, 129, 0.22)';
-            htmlEl.style.borderRadius = '4px';
-            htmlEl.style.padding = '2px 4px';
-            if (!firstMatch) firstMatch = htmlEl;
+        if (activeHighlight.text) {
+          const blocks = container.querySelectorAll('p, td, li, h1, h2, h3');
+          let firstMatch: HTMLElement | null = null;
+          const bgColor =
+            activeHighlight.riskLevel === 'Nguy hiểm'
+              ? 'rgba(239, 68, 68, 0.22)'
+              : activeHighlight.riskLevel === 'Cảnh báo'
+              ? 'rgba(245, 158, 11, 0.25)'
+              : 'rgba(16, 185, 129, 0.22)';
+
+          for (let i = 0; i < blocks.length; i++) {
+            const block = blocks[i];
+            const text = block.textContent || '';
+            if (text.length < 8) continue;
+            if (matchTextSnippet(text, activeHighlight.text)) {
+              const htmlEl = block as HTMLElement;
+              htmlEl.setAttribute('data-ai-highlight', 'true');
+              htmlEl.style.backgroundColor = bgColor;
+              htmlEl.style.borderRadius = '4px';
+              htmlEl.style.padding = '2px 4px';
+              if (!firstMatch) {
+                firstMatch = htmlEl;
+                break;
+              }
+            }
           }
-        });
-        if (firstMatch) {
-          if (activeHighlight.autoScroll !== false) {
-            (firstMatch as HTMLElement).scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (firstMatch) {
+            if (activeHighlight.autoScroll !== false) {
+              firstMatch.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            return;
           }
-          return;
         }
       }
-    }
 
-    if (activeHighlight.autoScroll !== false) {
-      pageRefs.current[targetPage]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
+      if (activeHighlight.autoScroll !== false) {
+        pageRefs.current[targetPage]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+
+    return () => cancelAnimationFrame(rafId);
   }, [activeHighlight, pdfDoc]);
 
   const highlightColor =
@@ -138,7 +171,7 @@ export function PdfHighlightViewer({
       ? 'rgba(245, 158, 11, 0.35)'
       : 'rgba(16, 185, 129, 0.30)';
 
-  const richHtmlPage = pages.find((p) => Boolean(p.html));
+  const richHtmlPage = useMemo(() => pages.find((p) => Boolean(p.html)), [pages]);
 
   return (
     <div className="relative flex flex-col h-full rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-100/80 dark:bg-zinc-950/60 overflow-hidden">
@@ -201,14 +234,7 @@ export function PdfHighlightViewer({
             </div>
           ))
         ) : richHtmlPage?.html ? (
-          <div className="flex justify-center">
-            <div
-              ref={docPaperRef}
-              className="docx-paper w-full max-w-[794px] bg-white border border-zinc-200 shadow-md rounded-sm px-8 sm:px-14 py-10"
-              style={{ fontSize: `${Math.round(scale * 14)}px` }}
-              dangerouslySetInnerHTML={{ __html: richHtmlPage.html }}
-            />
-          </div>
+          <RichDocPaper html={richHtmlPage.html} scale={scale} paperRef={docPaperRef} />
         ) : (
           <div className="space-y-4 max-w-[794px] mx-auto">
             {pdfError && (
@@ -243,7 +269,7 @@ export function PdfHighlightViewer({
       </div>
     </div>
   );
-}
+});
 
 function PdfPageCanvas({
   pdfDoc,
