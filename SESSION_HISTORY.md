@@ -1090,3 +1090,22 @@
 - `node --check` cho `lawSyncService.js` & `adminRoutes.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.77s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 61 — 2027-01-01 21:15 (Bỏ giới hạn 60.000 ký tự — Rà soát & Hỏi đáp hợp đồng dài không giới hạn trang)
+
+### 1. Mục tiêu phiên
+- Loại bỏ giới hạn cắt ngắn `60.000` ký tự khi rà soát hợp đồng và `25.000` ký tự khi hỏi đáp tiếp về hợp đồng, hỗ trợ phân tích toàn bộ hợp đồng dài tới 500+ trang.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`aiReviewService.js`](file:///d:/LAW_WEB/backend/src/services/aiReviewService.js):
+    - Thêm `splitContractIntoChunks(pages, extractedText, 45000)` chia hợp đồng dài thành từng phần theo ranh giới trang (`--- TRANG X ---`), giữ nguyên tốc độ 1 lượt với hợp đồng ngắn và chạy tuần tự từng phần kèm tiến trình `Phần i/N (Trang X–Y)` với hợp đồng dài, stream từng rủi ro ngay khi phát hiện và tổng hợp tóm tắt toàn hợp đồng.
+    - Thêm `selectRelevantContractContext(session, prompt, 45000)` trong `streamContractChat` để tự động tìm các trang khớp từ khóa câu hỏi trên toàn bộ hợp đồng (kể cả trang 300–500) thay vì chỉ cắt 25.000 ký tự đầu.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check backend/src/services/aiReviewService.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.20s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

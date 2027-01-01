@@ -74,6 +74,109 @@ Lưu ý:
 - "location[0].text" phải trích nguyên văn từ nội dung trang tương ứng trong hợp đồng để frontend highlight chính xác.`;
 }
 
+function splitContractIntoChunks(pages, extractedText, maxChunkChars = 45000) {
+  if (Array.isArray(pages) && pages.length > 0) {
+    const chunks = [];
+    let currentParts = [];
+    let currentLen = 0;
+    let startPage = pages[0].page || 1;
+    let endPage = startPage;
+
+    for (const p of pages) {
+      const pageNo = p.page || 1;
+      const pageBlock = `--- TRANG ${pageNo} ---\n${p.text || ''}`;
+
+      if (pageBlock.length > maxChunkChars) {
+        if (currentParts.length > 0) {
+          chunks.push({ text: currentParts.join('\n\n'), startPage, endPage });
+          currentParts = [];
+          currentLen = 0;
+        }
+        for (let offset = 0; offset < pageBlock.length; offset += maxChunkChars) {
+          chunks.push({
+            text: pageBlock.slice(offset, offset + maxChunkChars),
+            startPage: pageNo,
+            endPage: pageNo,
+          });
+        }
+        startPage = pageNo + 1;
+        endPage = pageNo + 1;
+        continue;
+      }
+
+      if (currentLen > 0 && currentLen + pageBlock.length + 2 > maxChunkChars) {
+        chunks.push({ text: currentParts.join('\n\n'), startPage, endPage });
+        currentParts = [pageBlock];
+        currentLen = pageBlock.length;
+        startPage = pageNo;
+        endPage = pageNo;
+      } else {
+        if (currentParts.length === 0) startPage = pageNo;
+        currentParts.push(pageBlock);
+        currentLen += pageBlock.length + 2;
+        endPage = pageNo;
+      }
+    }
+
+    if (currentParts.length > 0) {
+      chunks.push({ text: currentParts.join('\n\n'), startPage, endPage });
+    }
+    return chunks;
+  }
+
+  const text = extractedText || '';
+  if (text.length <= maxChunkChars) {
+    return [{ text, startPage: 1, endPage: 1 }];
+  }
+
+  const chunks = [];
+  for (let offset = 0; offset < text.length; offset += maxChunkChars) {
+    chunks.push({
+      text: text.slice(offset, offset + maxChunkChars),
+      startPage: Math.floor(offset / 2500) + 1,
+      endPage: Math.floor((offset + maxChunkChars) / 2500) + 1,
+    });
+  }
+  return chunks;
+}
+
+function selectRelevantContractContext(session, prompt, maxChars = 45000) {
+  const fullText = session.extracted_text || '';
+  if (fullText.length <= maxChars) return fullText;
+
+  const pages = Array.isArray(session.pages_json) ? session.pages_json : [];
+  if (pages.length === 0) return fullText.slice(0, maxChars);
+
+  const tokens = (prompt || '')
+    .toLowerCase()
+    .split(/[^a-z0-9àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]+/i)
+    .filter((t) => t.length >= 2);
+
+  const scored = pages.map((p, idx) => {
+    const body = (p.text || '').toLowerCase();
+    let score = idx < 2 ? 5 : 0;
+    for (const tok of tokens) {
+      if (body.includes(tok)) score += tok.length >= 4 ? 3 : 1;
+    }
+    return { p, idx, score };
+  });
+
+  scored.sort((a, b) => b.score - a.score || a.idx - b.idx);
+
+  const picked = [];
+  let totalLen = 0;
+  for (const item of scored) {
+    const block = `--- TRANG ${item.p.page} ---\n${item.p.text}`;
+    if (totalLen + block.length + 2 > maxChars && picked.length > 0) continue;
+    picked.push(item);
+    totalLen += block.length + 2;
+    if (totalLen >= maxChars) break;
+  }
+
+  picked.sort((a, b) => a.idx - b.idx);
+  return picked.map((x) => `--- TRANG ${x.p.page} ---\n${x.p.text}`).join('\n\n');
+}
+
 export async function streamContractReview(
   res,
   { user, conversationId, prompt, quality = 'basic', focusLaws = [], provider = null }
@@ -125,103 +228,136 @@ export async function streamContractReview(
       .map((u) => `[${u.number} - ${u.title} | ${u.heading}]: ${u.content_text.slice(0, 600)}`)
       .join('\n\n');
 
-    // Step 2: Prepare contract pages text for LLM
+    // Step 2: Prepare unlimited contract chunks for LLM (no 60,000-char truncation)
     const pages = Array.isArray(session.pages_json) ? session.pages_json : [];
-    const formattedContract = pages.length
-      ? pages.map((p) => `--- TRANG ${p.page} ---\n${p.text}`).join('\n\n')
-      : session.extracted_text;
-
-    const userMessage = `Yêu cầu / Hướng phân tích của người dùng: ${prompt || 'Rà soát toàn diện rủi ro hợp đồng'}\n\nNỘI DUNG HỢP ĐỒNG:\n${formattedContract.slice(0, 60000)}`;
+    const chunks = splitContractIntoChunks(pages, session.extracted_text || '', 45000);
 
     // Clear previous findings for re-run
     await query('DELETE FROM review_findings WHERE session_id = $1', [session.id]);
 
-    let buffer = '';
     let summaryText = '';
-    let summaryClosed = false;
-    let emittedSummaryLen = 0;
+    const partSummaries = [];
     const findings = [];
+    let lastProvider = provider;
+    let lastModel = null;
 
-    sendSse(res, 'reasoning', { text: 'AI đang phân tích từng điều khoản hợp đồng...' });
+    for (let chunkIdx = 0; chunkIdx < chunks.length; chunkIdx++) {
+      if (controller.signal.aborted) break;
+      const chunk = chunks[chunkIdx];
+      const partLabel =
+        chunks.length > 1
+          ? `Phần ${chunkIdx + 1}/${chunks.length} (Trang ${chunk.startPage}–${chunk.endPage})`
+          : 'toàn bộ hợp đồng';
 
-    const completionResult = await streamCompletion({
-      provider,
-      quality,
-      systemPrompt: buildReviewSystemPrompt(lawContextText, focusLaws),
-      messages: [{ role: 'user', content: userMessage }],
-      signal: controller.signal,
-      onChunk: async (delta) => {
-        buffer += delta;
+      sendSse(res, 'reasoning', {
+        text: `AI đang phân tích ${partLabel}...`,
+      });
 
-        // Parse <SUMMARY>...</SUMMARY> incrementally
-        if (!summaryClosed) {
-          const startIdx = buffer.indexOf('<SUMMARY>');
-          if (startIdx !== -1) {
-            const afterStart = buffer.slice(startIdx + '<SUMMARY>'.length);
-            const endIdx = afterStart.indexOf('</SUMMARY>');
-            const currentSummary = endIdx !== -1 ? afterStart.slice(0, endIdx) : afterStart;
+      const userMessage =
+        chunks.length > 1
+          ? `Yêu cầu / Hướng phân tích của người dùng: ${prompt || 'Rà soát toàn diện rủi ro hợp đồng'}\nĐÂY LÀ ${partLabel.toUpperCase()} CỦA HỢP ĐỒNG DÀI (${chunks.length} phần). Hãy chỉ trích xuất các rủi ro và đề xuất sửa nằm trong phần này, ghi đúng số TRANG trong location.\n\nNỘI DUNG HỢP ĐỒNG (${partLabel}):\n${chunk.text}`
+          : `Yêu cầu / Hướng phân tích của người dùng: ${prompt || 'Rà soát toàn diện rủi ro hợp đồng'}\n\nNỘI DUNG HỢP ĐỒNG:\n${chunk.text}`;
 
-            if (currentSummary.length > emittedSummaryLen) {
-              const chunk = currentSummary.slice(emittedSummaryLen);
-              emittedSummaryLen = currentSummary.length;
-              summaryText = currentSummary.trim();
-              sendSse(res, 'streamingReviewSummary', { delta: chunk, summary: summaryText });
-            }
-            if (endIdx !== -1) {
-              summaryClosed = true;
+      let buffer = '';
+      let chunkSummary = '';
+      let summaryClosed = false;
+      let emittedSummaryLen = 0;
+
+      const completionResult = await streamCompletion({
+        provider,
+        quality,
+        systemPrompt: buildReviewSystemPrompt(lawContextText, focusLaws),
+        messages: [{ role: 'user', content: userMessage }],
+        signal: controller.signal,
+        onChunk: async (delta) => {
+          buffer += delta;
+
+          // Parse <SUMMARY>...</SUMMARY> incrementally
+          if (!summaryClosed) {
+            const startIdx = buffer.indexOf('<SUMMARY>');
+            if (startIdx !== -1) {
+              const afterStart = buffer.slice(startIdx + '<SUMMARY>'.length);
+              const endIdx = afterStart.indexOf('</SUMMARY>');
+              const currentSummary = endIdx !== -1 ? afterStart.slice(0, endIdx) : afterStart;
+
+              if (currentSummary.length > emittedSummaryLen) {
+                const deltaSum = currentSummary.slice(emittedSummaryLen);
+                emittedSummaryLen = currentSummary.length;
+                chunkSummary = currentSummary.trim();
+                if (chunkIdx === 0) {
+                  summaryText = chunkSummary;
+                  sendSse(res, 'streamingReviewSummary', { delta: deltaSum, summary: summaryText });
+                }
+              }
+              if (endIdx !== -1) {
+                summaryClosed = true;
+              }
             }
           }
-        }
 
-        // Parse complete <FINDING>...</FINDING> blocks
-        while (true) {
-          const fStart = buffer.indexOf('<FINDING>');
-          const fEnd = buffer.indexOf('</FINDING>');
-          if (fStart === -1 || fEnd === -1 || fEnd < fStart) break;
+          // Parse complete <FINDING>...</FINDING> blocks
+          while (true) {
+            const fStart = buffer.indexOf('<FINDING>');
+            const fEnd = buffer.indexOf('</FINDING>');
+            if (fStart === -1 || fEnd === -1 || fEnd < fStart) break;
 
-          const rawJson = buffer.slice(fStart + '<FINDING>'.length, fEnd).trim();
-          buffer = buffer.slice(fEnd + '</FINDING>'.length);
+            const rawJson = buffer.slice(fStart + '<FINDING>'.length, fEnd).trim();
+            buffer = buffer.slice(fEnd + '</FINDING>'.length);
 
-          try {
-            const cleaned = rawJson.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-            const parsed = JSON.parse(cleaned);
-            const itemIndex = findings.length;
-            const item = {
-              item_index: itemIndex,
-              tieu_de: parsed.tieu_de || `Vấn đề #${itemIndex + 1}`,
-              muc_do: ['An toàn', 'Cảnh báo', 'Nguy hiểm'].includes(parsed.muc_do)
-                ? parsed.muc_do
-                : 'Cảnh báo',
-              bo_phan: parsed.bo_phan || '',
-              noi_dung_phan_tich: parsed.noi_dung_phan_tich || '',
-              location: Array.isArray(parsed.location) ? parsed.location : [],
-              de_xuat_sua: Array.isArray(parsed.de_xuat_sua) ? parsed.de_xuat_sua : [],
-            };
-            findings.push(item);
+            try {
+              const cleaned = rawJson.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+              const parsed = JSON.parse(cleaned);
+              const itemIndex = findings.length;
+              const item = {
+                item_index: itemIndex,
+                tieu_de: parsed.tieu_de || `Vấn đề #${itemIndex + 1}`,
+                muc_do: ['An toàn', 'Cảnh báo', 'Nguy hiểm'].includes(parsed.muc_do)
+                  ? parsed.muc_do
+                  : 'Cảnh báo',
+                bo_phan: parsed.bo_phan || '',
+                noi_dung_phan_tich: parsed.noi_dung_phan_tich || '',
+                location: Array.isArray(parsed.location) ? parsed.location : [],
+                de_xuat_sua: Array.isArray(parsed.de_xuat_sua) ? parsed.de_xuat_sua : [],
+              };
+              findings.push(item);
 
-            await query(
-              `INSERT INTO review_findings
-                (session_id, item_index, tieu_de, muc_do, bo_phan, noi_dung_phan_tich, location, de_xuat_sua)
-               VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb)`,
-              [
-                session.id,
-                item.item_index,
-                item.tieu_de,
-                item.muc_do,
-                item.bo_phan,
-                item.noi_dung_phan_tich,
-                JSON.stringify(item.location),
-                JSON.stringify(item.de_xuat_sua),
-              ]
-            );
+              await query(
+                `INSERT INTO review_findings
+                  (session_id, item_index, tieu_de, muc_do, bo_phan, noi_dung_phan_tich, location, de_xuat_sua)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb)`,
+                [
+                  session.id,
+                  item.item_index,
+                  item.tieu_de,
+                  item.muc_do,
+                  item.bo_phan,
+                  item.noi_dung_phan_tich,
+                  JSON.stringify(item.location),
+                  JSON.stringify(item.de_xuat_sua),
+                ]
+              );
 
-            sendSse(res, 'streamingReviewFinding', { item_index: itemIndex, item });
-          } catch (parseErr) {
-            console.warn('[aiReviewService] Failed to parse finding JSON:', parseErr.message);
+              sendSse(res, 'streamingReviewFinding', { item_index: itemIndex, item });
+            } catch (parseErr) {
+              console.warn('[aiReviewService] Failed to parse finding JSON:', parseErr.message);
+            }
           }
-        }
-      },
-    });
+        },
+      });
+
+      lastProvider = completionResult.provider;
+      lastModel = completionResult.model;
+      if (chunkSummary) {
+        partSummaries.push(`**${partLabel}:** ${chunkSummary}`);
+      }
+    }
+
+    if (chunks.length > 1 && partSummaries.length > 1) {
+      summaryText = partSummaries.join('\n\n');
+      sendSse(res, 'streamingReviewSummary', { delta: '', summary: summaryText });
+    }
+
+    const completionResult = { provider: lastProvider, model: lastModel };
 
     await query(
       `UPDATE review_sessions
@@ -319,11 +455,12 @@ export async function streamContractChat(
     }));
     sendSse(res, 'ragLog', { steps: ragSteps, meta: { total: ragSteps.length, stream_id: streamId } });
 
+    const relevantContractContext = selectRelevantContractContext(session, prompt, 45000);
     const systemPrompt = `Bạn là Luật sư AI đang tư vấn trực tiếp về hợp đồng "${session.title}".
 Tóm tắt hợp đồng: ${session.summary || '(chưa có)'}
 Các rủi ro đã phát hiện: ${JSON.stringify(findingsRes.rows)}
 Căn cứ luật liên quan: ${lawUnits.map((u) => `[${u.number} - ${u.heading}]: ${u.content_text.slice(0, 400)}`).join('\n')}
-Nội dung hợp đồng (trích đoạn): ${session.extracted_text.slice(0, 25000)}
+Nội dung hợp đồng liên quan: ${relevantContractContext}
 Hãy trả lời ngắn gọn, chính xác, viện dẫn điều khoản và điều luật cụ thể bằng tiếng Việt.`;
 
     const result = await streamCompletion({
