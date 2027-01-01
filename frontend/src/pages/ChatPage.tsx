@@ -20,7 +20,7 @@ import {
   Switch,
   useToast,
 } from '@mtdd/ui';
-import { MoreVertical, Pencil, Pin, Trash2 } from 'lucide-react';
+import { MoreVertical, Pencil, Pin, Plus, Trash2 } from 'lucide-react';
 import {
   deleteChatApi,
   getChatConversationApi,
@@ -305,19 +305,130 @@ export function ChatPage() {
     }
   }
 
+  const filteredHistory = (() => {
+    const q = historyQuery.trim().toLowerCase();
+    return q ? history.filter((item) => item.title.toLowerCase().includes(q)) : history;
+  })();
+
+  const conversationListContent = (
+    <div className="flex flex-col gap-2.5 flex-1 min-h-0">
+      <SearchInput
+        value={historyQuery}
+        onChange={setHistoryQuery}
+        placeholder="Tìm cuộc trò chuyện..."
+      />
+      <div className="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-1">
+        {filteredHistory.length === 0 ? (
+          <EmptyState
+            title={history.length === 0 ? 'Chưa có cuộc trò chuyện' : 'Không tìm thấy'}
+            description={
+              history.length === 0
+                ? 'Hãy đặt câu hỏi đầu tiên ở khung bên phải.'
+                : 'Thử tìm với từ khóa khác.'
+            }
+          />
+        ) : (
+          filteredHistory.map((item) => {
+            const isActive = conversationId === item.id;
+            return (
+              <div
+                key={item.id}
+                className={`rounded-lg border p-2.5 flex items-center justify-between gap-1.5 transition-colors ${
+                  isActive
+                    ? 'border-blue-400 bg-blue-50/70 dark:border-blue-700 dark:bg-blue-950/40'
+                    : 'border-zinc-200/80 dark:border-zinc-800 hover:bg-black/5 dark:hover:bg-white/5'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => handleLoadConversation(item.id)}
+                  className="flex-1 min-w-0 text-left cursor-pointer flex items-center gap-1.5"
+                >
+                  {item.is_pinned && <Pin className="h-3.5 w-3.5 text-amber-500 shrink-0 fill-amber-500" />}
+                  <span className="text-xs font-medium truncate">{item.title}</span>
+                </button>
+                <Dropdown
+                  align="right"
+                  trigger={({ ref, onClick, ...aria }) => (
+                    <Button
+                      ref={ref}
+                      size="icon"
+                      variant="ghost"
+                      className="h-7 w-7 shrink-0"
+                      title="Tùy chọn"
+                      onClick={onClick}
+                      {...aria}
+                    >
+                      <MoreVertical className="h-3.5 w-3.5 text-zinc-500" />
+                    </Button>
+                  )}
+                  items={[
+                    {
+                      id: 'pin',
+                      label: item.is_pinned ? 'Bỏ ghim' : 'Ghim lên đầu',
+                      icon: <Pin className="h-4 w-4" />,
+                      onSelect: async () => {
+                        try {
+                          const anonId = anonymousId || (await getOrCreateAnonymousId());
+                          const res = await toggleChatPinApi(item.id, anonId, !item.is_pinned);
+                          setHistory((prev) => {
+                            const updated = prev.map((x) =>
+                              x.id === item.id ? { ...x, is_pinned: res.item.is_pinned } : x
+                            );
+                            return [...updated].sort(
+                              (a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned))
+                            );
+                          });
+                        } catch (err) {
+                          toast.error('Lỗi ghim', err instanceof Error ? err.message : 'Thất bại');
+                        }
+                      },
+                    },
+                    {
+                      id: 'rename',
+                      label: 'Đổi tên',
+                      icon: <Pencil className="h-4 w-4" />,
+                      onSelect: () => {
+                        setRenameTarget(item);
+                        setRenameValue(item.title);
+                      },
+                    },
+                    {
+                      id: 'delete',
+                      label: 'Xóa cuộc trò chuyện',
+                      icon: <Trash2 className="h-4 w-4" />,
+                      danger: true,
+                      onSelect: () => setDeleteTarget(item),
+                    },
+                  ]}
+                />
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+
   return (
-    <div className="h-[calc(100vh-112px)] min-h-[520px] flex flex-col gap-3 max-w-5xl mx-auto">
+    <div className="h-[calc(100vh-112px)] min-h-[540px] flex flex-col gap-3 max-w-7xl mx-auto">
       <PageHeader
         title="Hỏi đáp Pháp lý AI"
         description="Tư vấn pháp luật Việt Nam có đối chiếu Kho Luật thực tế và trích dẫn điều khoản trực tiếp."
         actions={
           <div className="flex items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setHistoryOpen(true)}>
-              Lịch sử ({history.length})
+            <Button
+              variant="secondary"
+              size="sm"
+              className="lg:hidden"
+              onClick={() => setHistoryOpen(true)}
+            >
+              Cuộc trò chuyện ({history.length})
             </Button>
             <Button
-              variant="ghost"
+              variant="soft"
               size="sm"
+              className="gap-1.5"
               onClick={() => {
                 setConversationId(null);
                 setMessages([]);
@@ -325,11 +436,26 @@ export function ChatPage() {
                 setRagSteps([]);
               }}
             >
-              Cuộc trò chuyện mới
+              <Plus className="h-4 w-4" />
+              <span>Cuộc trò chuyện mới</span>
             </Button>
           </div>
         }
       />
+
+      <div className="grid grid-cols-1 lg:grid-cols-[290px_1fr] gap-4 flex-1 min-h-0">
+        {/* Cột trái: Danh sách toàn bộ cuộc trò chuyện */}
+        <Card className="hidden lg:flex flex-col min-h-0">
+          <CardContent className="pt-4 flex-1 min-h-0 flex flex-col gap-2.5">
+            <div className="flex items-center justify-between text-xs font-semibold opacity-75">
+              <span>Tất cả cuộc trò chuyện ({history.length})</span>
+            </div>
+            {conversationListContent}
+          </CardContent>
+        </Card>
+
+        {/* Cột phải: Tùy chọn + Khung hội thoại */}
+        <div className="flex flex-col gap-3 min-h-0">
 
       {/* Thanh tùy chọn câu trả lời */}
       <Card>
@@ -438,6 +564,8 @@ export function ChatPage() {
           </div>
         </CardContent>
       </Card>
+        </div>
+      </div>
 
       <FocusLawModal
         open={focusModalOpen}
@@ -451,106 +579,12 @@ export function ChatPage() {
       <Drawer
         open={historyOpen}
         onClose={() => setHistoryOpen(false)}
-        title="Lịch sử hỏi đáp pháp lý"
+        title="Tất cả cuộc trò chuyện"
         description="Tìm kiếm, ghim, đổi tên hoặc xóa cuộc trò chuyện"
         size="md"
       >
-        <div className="space-y-3">
-          <SearchInput
-            value={historyQuery}
-            onChange={setHistoryQuery}
-            placeholder="Tìm theo tên cuộc trò chuyện..."
-          />
-          {(() => {
-            const q = historyQuery.trim().toLowerCase();
-            const filtered = q
-              ? history.filter((item) => item.title.toLowerCase().includes(q))
-              : history;
-            if (filtered.length === 0) {
-              return (
-                <EmptyState
-                  title={history.length === 0 ? 'Chưa có lịch sử' : 'Không tìm thấy cuộc trò chuyện phù hợp'}
-                  description={
-                    history.length === 0
-                      ? 'Bạn chưa đặt câu hỏi nào.'
-                      : 'Thử tìm với từ khóa khác.'
-                  }
-                />
-              );
-            }
-            return filtered.map((item) => (
-              <div
-                key={item.id}
-                className="rounded-lg border border-zinc-200/80 dark:border-zinc-800 p-3 hover:bg-black/5 dark:hover:bg-white/5 flex items-center justify-between gap-2"
-              >
-                <button
-                  type="button"
-                  onClick={() => handleLoadConversation(item.id)}
-                  className="flex-1 min-w-0 text-left cursor-pointer flex items-center gap-2"
-                >
-                  {item.is_pinned && <Pin className="h-3.5 w-3.5 text-amber-500 shrink-0 fill-amber-500" />}
-                  <span className="text-sm font-medium truncate">{item.title}</span>
-                </button>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <Badge tone="slate">{item.answer_mode}</Badge>
-                  <Dropdown
-                    align="right"
-                    trigger={({ ref, onClick, ...aria }) => (
-                      <Button
-                        ref={ref}
-                        size="icon"
-                        variant="ghost"
-                        title="Tùy chọn"
-                        onClick={onClick}
-                        {...aria}
-                      >
-                        <MoreVertical className="h-4 w-4 text-zinc-500" />
-                      </Button>
-                    )}
-                    items={[
-                      {
-                        id: 'pin',
-                        label: item.is_pinned ? 'Bỏ ghim' : 'Ghim lên đầu',
-                        icon: <Pin className="h-4 w-4" />,
-                        onSelect: async () => {
-                          try {
-                            const anonId = anonymousId || (await getOrCreateAnonymousId());
-                            const res = await toggleChatPinApi(item.id, anonId, !item.is_pinned);
-                            setHistory((prev) => {
-                              const updated = prev.map((x) =>
-                                x.id === item.id ? { ...x, is_pinned: res.item.is_pinned } : x
-                              );
-                              return [...updated].sort(
-                                (a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned))
-                              );
-                            });
-                          } catch (err) {
-                            toast.error('Lỗi ghim', err instanceof Error ? err.message : 'Thất bại');
-                          }
-                        },
-                      },
-                      {
-                        id: 'rename',
-                        label: 'Đổi tên',
-                        icon: <Pencil className="h-4 w-4" />,
-                        onSelect: () => {
-                          setRenameTarget(item);
-                          setRenameValue(item.title);
-                        },
-                      },
-                      {
-                        id: 'delete',
-                        label: 'Xóa cuộc trò chuyện',
-                        icon: <Trash2 className="h-4 w-4" />,
-                        danger: true,
-                        onSelect: () => setDeleteTarget(item),
-                      },
-                    ]}
-                  />
-                </div>
-              </div>
-            ));
-          })()}
+        <div className="h-[70vh] flex flex-col">
+          {conversationListContent}
         </div>
       </Drawer>
 

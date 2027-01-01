@@ -1456,3 +1456,19 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.08s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 80 — 2027-01-01 22:52 (Hiển thị trực tiếp toàn bộ danh sách cuộc trò chuyện bên cạnh khung Hỏi đáp Pháp lý)
+
+### 1. Mục tiêu phiên
+- Hiển thị luôn toàn bộ danh sách cuộc trò chuyện ngay trên giao diện **Hỏi đáp Pháp lý AI** thay vì ẩn trong ngăn kéo Lịch sử.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Frontend:**
+  - Sửa [`ChatPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ChatPage.tsx): Chia bố cục 2 cột trên màn hình lớn (`290px` bên trái hiển thị toàn bộ danh sách cuộc trò chuyện kèm ô tìm kiếm, highlight mục đang chọn và menu 3 chấm Ghim/Đổi tên/Xóa; cột phải là thanh tùy chọn và khung hội thoại). Trên màn hình nhỏ vẫn giữ nút mở Drawer dùng chung danh sách.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.32s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
