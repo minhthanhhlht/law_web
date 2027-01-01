@@ -70,3 +70,8 @@
 .docx-paper li {
   margin-bottom: 0.25em;
 }
+
+.finding-card-opt {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
+}

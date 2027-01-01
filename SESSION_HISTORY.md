@@ -1294,3 +1294,21 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 16.71s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 71 — 2027-01-01 22:10 (Tối ưu hiệu năng cuộn mượt cho danh sách Những điểm cần lưu ý trong hợp đồng)
+
+### 1. Mục tiêu phiên
+- Khắc phục tình trạng lag/giật khi cuộn danh sách thẻ rủi ro (`FindingCard`) nhiều mục mà vẫn giữ nguyên toàn bộ nội dung và tính năng highlight.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Frontend:**
+  - Sửa [`FindingCard.tsx`](file:///d:/LAW_WEB/frontend/src/components/FindingCard.tsx): Bọc `React.memo`, bỏ `onMouseEnter` ở vỏ thẻ ngoài (tránh re-render toàn bộ trình xem văn bản `PdfHighlightViewer` liên tục khi rê chuột cuộn), vẫn giữ click thẻ / nút `Tr.X` / đề xuất sửa để highlight chính xác.
+  - Sửa [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx): Dùng `useCallback` cho `handleSaveProposal`, `handleLocateFinding`, `handleSelectSnippet` để không tạo lại hàm mỗi lần render.
+  - Sửa [`index.css`](file:///d:/LAW_WEB/frontend/src/index.css): Thêm `.finding-card-opt` với `content-visibility: auto; contain-intrinsic-size: auto 76px;` để trình duyệt chỉ paint các thẻ nằm trong khung nhìn.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 12.98s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

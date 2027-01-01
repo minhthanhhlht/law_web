@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { ChevronDown, ChevronRight, Scale } from 'lucide-react';
 import {
   Badge,
@@ -31,7 +31,7 @@ interface FindingCardProps {
   onSaveProposal?: (itemIndex: number, edits: ProposedEdit[]) => Promise<void>;
 }
 
-export function FindingCard({
+export const FindingCard = memo(function FindingCard({
   finding,
   conversationId,
   readOnly = false,
@@ -116,23 +116,12 @@ export function FindingCard({
 
   return (
     <Card
-      className={`rounded-2xl border-zinc-200/80 dark:border-zinc-800 transition cursor-pointer ${
+      className={`finding-card-opt rounded-2xl border-zinc-200/80 dark:border-zinc-800 transition-colors cursor-pointer ${
         isActive ? 'ring-2 ring-blue-500 border-blue-400' : 'hover:border-blue-400/70'
       }`}
       onClick={() => {
         setExpanded((prev) => !prev);
         onLocate?.(finding);
-      }}
-      onMouseEnter={() => {
-        if (defaultText && onSelectSnippet) {
-          onSelectSnippet({
-            itemIndex: finding.item_index,
-            text: defaultText,
-            page: defaultPage,
-            riskLevel: finding.muc_do,
-            autoScroll: false,
-          });
-        }
       }}
     >
       <CardHeader
@@ -360,4 +349,4 @@ export function FindingCard({
       )}
     </Card>
   );
-}
+});

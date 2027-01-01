@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import {
   Clock,
   Download,
@@ -333,14 +333,17 @@ export function ReviewPage() {
     }
   }
 
-  async function handleSaveProposal(itemIndex: number, edits: ProposedEdit[]) {
-    if (!session) return;
-    const res = await patchFindingApi(session.id, itemIndex, edits);
-    setFindings((prev) =>
-      prev.map((f) => (f.item_index === itemIndex ? { ...f, de_xuat_sua: res.item.de_xuat_sua } : f))
-    );
-    toast.success('Đã cập nhật đề xuất', 'Nội dung chỉnh sửa đã được lưu.');
-  }
+  const handleSaveProposal = useCallback(
+    async (itemIndex: number, edits: ProposedEdit[]) => {
+      if (!session) return;
+      const res = await patchFindingApi(session.id, itemIndex, edits);
+      setFindings((prev) =>
+        prev.map((f) => (f.item_index === itemIndex ? { ...f, de_xuat_sua: res.item.de_xuat_sua } : f))
+      );
+      toast.success('Đã cập nhật đề xuất', 'Nội dung chỉnh sửa đã được lưu.');
+    },
+    [session, toast]
+  );
 
   async function handleExportDocx() {
     if (!session) return;
@@ -366,7 +369,7 @@ export function ReviewPage() {
     }
   }
 
-  function handleLocateFinding(finding: FindingItem) {
+  const handleLocateFinding = useCallback((finding: FindingItem) => {
     setActiveFindingIdx(finding.item_index);
     const loc = finding.location?.[0];
     const fallbackText = finding.de_xuat_sua?.[0]?.van_ban_goc || '';
@@ -378,7 +381,28 @@ export function ReviewPage() {
         autoScroll: true,
       });
     }
-  }
+  }, []);
+
+  const handleSelectSnippet = useCallback(
+    (snippet: {
+      itemIndex: number;
+      text: string;
+      page: number;
+      riskLevel: FindingItem['muc_do'];
+      autoScroll: boolean;
+    }) => {
+      if (snippet.autoScroll) {
+        setActiveFindingIdx(snippet.itemIndex);
+      }
+      setActiveHighlight({
+        page: snippet.page,
+        text: snippet.text,
+        riskLevel: snippet.riskLevel,
+        autoScroll: snippet.autoScroll,
+      });
+    },
+    []
+  );
 
   const warningCount = findings.filter((f) => f.muc_do === 'Cảnh báo').length;
   const dangerCount = findings.filter((f) => f.muc_do === 'Nguy hiểm').length;
@@ -617,17 +641,7 @@ export function ReviewPage() {
                         conversationId={session?.id}
                         isActive={activeFindingIdx === f.item_index}
                         onLocate={handleLocateFinding}
-                        onSelectSnippet={(snippet) => {
-                          if (snippet.autoScroll) {
-                            setActiveFindingIdx(snippet.itemIndex);
-                          }
-                          setActiveHighlight({
-                            page: snippet.page,
-                            text: snippet.text,
-                            riskLevel: snippet.riskLevel,
-                            autoScroll: snippet.autoScroll,
-                          });
-                        }}
+                        onSelectSnippet={handleSelectSnippet}
                         onSaveProposal={handleSaveProposal}
                       />
                     ))}
