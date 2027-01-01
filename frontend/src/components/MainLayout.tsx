@@ -46,6 +46,13 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
   const navItems: NavItem[] = adminMode
     ? [
         {
+          id: 'open-user-app',
+          label: 'Trang chủ',
+          onClick: () => {
+            window.open(getMainDomainOrigin(), '_blank', 'noopener,noreferrer');
+          },
+        },
+        {
           id: 'admin',
           label: 'Admin Dashboard',
           badge: <Badge tone="primary">Admin</Badge>,
@@ -57,13 +64,6 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
           label: 'Kho Luật',
           active: location.pathname.startsWith('/tra-cuu-van-ban'),
           onClick: () => navigate('/tra-cuu-van-ban'),
-        },
-        {
-          id: 'open-user-app',
-          label: 'Trang chủ',
-          onClick: () => {
-            window.open(getMainDomainOrigin(), '_blank', 'noopener,noreferrer');
-          },
         },
       ]
     : [

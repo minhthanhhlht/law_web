@@ -963,3 +963,19 @@
 - `node --check` cho `lawRagService.js` & `adminRoutes.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 17.48s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health`, test `extractLawMetadataFromText` và push lên `origin/main`.
+
+
+---
+
+## Phiên 54 — 2027-01-01 20:19 (Đưa mục Trang chủ lên đầu sidebar Admin)
+
+### 1. Mục tiêu phiên
+- Sắp xếp lại thứ tự menu sidebar ở giao diện Admin để mục **Trang chủ** nằm ở vị trí đầu tiên.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Frontend:**
+  - Sửa [`MainLayout.tsx`](file:///d:/LAW_WEB/frontend/src/components/MainLayout.tsx): Đưa mục `Trang chủ` (`open-user-app`) lên đầu mảng `navItems` khi `adminMode = true` (trước `Admin Dashboard` và `Kho Luật`).
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.49s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
