@@ -264,3 +264,71 @@ export async function uploadAdminLawApi(
     }
   });
 }
+
+export interface LawSyncProgress {
+  stage: 'fetching' | 'indexing' | 'done' | 'error';
+  percent: number;
+  message: string;
+  current?: number;
+  total?: number;
+  syncedCount?: number;
+  errorCount?: number;
+  error?: string;
+}
+
+export async function syncAdminLawsApi(
+  payload: {
+    source: 'chinhphu' | 'vbpl';
+    mode: 'latest' | 'url';
+    url?: string;
+    keyword?: string;
+    docType?: string;
+    limit?: number;
+  },
+  onProgress?: (progress: LawSyncProgress) => void
+): Promise<{ syncedCount: number; errorCount: number }> {
+  const token = getAuthToken();
+  const res = await fetch('/api/admin/laws/sync', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok || !res.body) {
+    throw new Error(`Không thể kết nối đồng bộ (${res.status})`);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let finalResult = { syncedCount: 0, errorCount: 0 };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const events = buffer.split('\n\n');
+    buffer = events.pop() ?? '';
+
+    for (const evt of events) {
+      const line = evt.split('\n').find((l) => l.startsWith('data: '));
+      if (!line) continue;
+      const data = JSON.parse(line.slice(6)) as LawSyncProgress;
+      onProgress?.(data);
+      if (data.stage === 'error') {
+        throw new Error(data.error || 'Đồng bộ Kho Luật thất bại');
+      }
+      if (data.stage === 'done') {
+        finalResult = {
+          syncedCount: data.syncedCount ?? 0,
+          errorCount: data.errorCount ?? 0,
+        };
+      }
+    }
+  }
+
+  return finalResult;
+}

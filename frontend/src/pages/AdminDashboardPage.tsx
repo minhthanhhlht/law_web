@@ -29,6 +29,7 @@ import {
   getAdminLawsApi,
   getAdminUsersApi,
   getAiSettingsApi,
+  syncAdminLawsApi,
   testAiSettingApi,
   updateAdminUserApi,
   updateAiSettingApi,
@@ -37,6 +38,7 @@ import {
   type AiProviderConfig,
   type AiProviderName,
   type LawDocumentItem,
+  type LawSyncProgress,
   type LawUploadProgress,
 } from '../api/adminApi';
 import { useAuth } from '../contexts/AuthContext';
@@ -85,6 +87,15 @@ export function AdminDashboardPage() {
   const [lawContent, setLawContent] = useState('');
   const [uploadingLaw, setUploadingLaw] = useState(false);
   const [lawProgress, setLawProgress] = useState<LawUploadProgress | null>(null);
+
+  const [syncSource, setSyncSource] = useState<'chinhphu' | 'vbpl'>('chinhphu');
+  const [syncMode, setSyncMode] = useState<'latest' | 'url'>('latest');
+  const [syncUrl, setSyncUrl] = useState('');
+  const [syncKeyword, setSyncKeyword] = useState('');
+  const [syncDocType, setSyncDocType] = useState('all');
+  const [syncLimit, setSyncLimit] = useState('5');
+  const [syncingLaws, setSyncingLaws] = useState(false);
+  const [syncProgress, setSyncProgress] = useState<LawSyncProgress | null>(null);
 
   async function loadAll() {
     try {
@@ -297,6 +308,36 @@ export function AdminDashboardPage() {
     }
   }
 
+  async function handleSyncLaws(e: FormEvent) {
+    e.preventDefault();
+    setSyncingLaws(true);
+    setSyncProgress({ stage: 'fetching', percent: 5, message: 'Đang kết nối tới cổng văn bản pháp luật...' });
+    try {
+      const res = await syncAdminLawsApi(
+        {
+          source: syncSource,
+          mode: syncMode,
+          url: syncUrl,
+          keyword: syncKeyword,
+          docType: syncDocType,
+          limit: Number(syncLimit) || 5,
+        },
+        (p) => setSyncProgress(p)
+      );
+      const lawsRes = await getAdminLawsApi();
+      setLaws(lawsRes.items);
+      toast.success(
+        'Đồng bộ Kho Luật hoàn tất',
+        `Đã nạp/cập nhật ${res.syncedCount} văn bản${res.errorCount ? ` (${res.errorCount} lỗi)` : ''}.`
+      );
+    } catch (err) {
+      toast.error('Lỗi đồng bộ Kho Luật', err instanceof Error ? err.message : 'Thất bại');
+    } finally {
+      setSyncingLaws(false);
+      setTimeout(() => setSyncProgress(null), 1500);
+    }
+  }
+
   const enabledCount = aiItems.filter((i) => i.is_enabled).length;
 
   return (
@@ -494,6 +535,112 @@ export function AdminDashboardPage() {
       )}
 
       {tab === 'laws' && (
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Đồng bộ tự động từ Cổng Pháp luật</CardTitle>
+              <CardDescription>
+                Tự động tải văn bản mới nhất hoặc theo link từ Cổng TTĐT Chính phủ (vanban.chinhphu.vn) và VBPL (vbpl.vn) vào Kho Luật
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleSyncLaws} className="space-y-3">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <Field label="Nguồn văn bản">
+                    <Select
+                      value={syncSource}
+                      onChange={(v) => setSyncSource(v as 'chinhphu' | 'vbpl')}
+                      options={[
+                        { value: 'chinhphu', label: 'vanban.chinhphu.vn (Chính phủ)' },
+                        { value: 'vbpl', label: 'vbpl.vn (Bộ Tư pháp)' },
+                      ]}
+                    />
+                  </Field>
+                  <Field label="Chế độ đồng bộ">
+                    <Select
+                      value={syncMode}
+                      onChange={(v) => setSyncMode(v as 'latest' | 'url')}
+                      options={[
+                        { value: 'latest', label: 'Quét văn bản mới nhất / theo từ khóa' },
+                        { value: 'url', label: 'Dán link văn bản trực tiếp' },
+                      ]}
+                    />
+                  </Field>
+                  <Field label="Số lượng tối đa">
+                    <Select
+                      value={syncLimit}
+                      onChange={setSyncLimit}
+                      disabled={syncMode === 'url'}
+                      options={[
+                        { value: '3', label: '3 văn bản' },
+                        { value: '5', label: '5 văn bản' },
+                        { value: '10', label: '10 văn bản' },
+                        { value: '20', label: '20 văn bản' },
+                      ]}
+                    />
+                  </Field>
+                </div>
+
+                {syncMode === 'url' ? (
+                  <Field label="Link chi tiết văn bản (vanban.chinhphu.vn hoặc vbpl.vn)">
+                    <Input
+                      required
+                      placeholder="https://vanban.chinhphu.vn/?pageid=27160&docid=221026"
+                      value={syncUrl}
+                      onChange={(e) => setSyncUrl(e.target.value)}
+                    />
+                  </Field>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <Field label="Từ khóa / Số hiệu lọc (tùy chọn)">
+                      <Input
+                        placeholder="vd: Luật, Nghị định, Thuế, Lao động..."
+                        value={syncKeyword}
+                        onChange={(e) => setSyncKeyword(e.target.value)}
+                      />
+                    </Field>
+                    <Field label="Loại văn bản">
+                      <Select
+                        value={syncDocType}
+                        onChange={setSyncDocType}
+                        options={[
+                          { value: 'all', label: 'Tất cả loại văn bản' },
+                          { value: 'Luật', label: 'Luật / Bộ luật' },
+                          { value: 'Nghị định', label: 'Nghị định' },
+                          { value: 'Thông tư', label: 'Thông tư' },
+                          { value: 'Quyết định', label: 'Quyết định' },
+                          { value: 'Nghị quyết', label: 'Nghị quyết' },
+                        ]}
+                      />
+                    </Field>
+                  </div>
+                )}
+
+                {syncProgress && (
+                  <div className="rounded-lg border border-blue-200 bg-blue-50/60 dark:border-blue-900/50 dark:bg-blue-950/30 p-3">
+                    <Progress
+                      value={syncProgress.percent}
+                      max={100}
+                      tone={syncProgress.stage === 'error' ? 'danger' : syncProgress.stage === 'done' ? 'success' : 'primary'}
+                      size="sm"
+                      label={syncProgress.message}
+                      showValue
+                    />
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <span className="text-xs opacity-70">
+                    Lưu ý: vanban.chinhphu.vn hỗ trợ quét danh sách &amp; tải PDF tự động; vbpl.vn hiện có JS chống bot nên chỉ dùng được nếu không bị chặn.
+                  </span>
+                  <Button type="submit" loading={syncingLaws} disabled={syncingLaws}>
+                    {syncingLaws ? 'Đang đồng bộ...' : 'Bắt đầu đồng bộ'}
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <Card>
             <CardHeader>
@@ -654,6 +801,7 @@ export function AdminDashboardPage() {
               )}
             </CardContent>
           </Card>
+        </div>
         </div>
       )}
 

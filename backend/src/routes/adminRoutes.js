@@ -19,6 +19,7 @@ import {
   ocrPdfWithGemini,
 } from '../services/documentService.js';
 import { ingestLawDocument, listLawDocuments } from '../services/lawRagService.js';
+import { syncLawsFromPortal } from '../services/lawSyncService.js';
 
 const router = Router();
 
@@ -250,6 +251,54 @@ router.post('/laws/upload', uploadLawFile.single('file'), async (req, res, next)
       return res.end();
     }
     next(err);
+  }
+});
+
+const lawSyncSchema = z.object({
+  source: z.enum(['chinhphu', 'vbpl']).default('chinhphu'),
+  mode: z.enum(['latest', 'url']).default('latest'),
+  url: z.string().max(1000).optional().default(''),
+  keyword: z.string().max(200).optional().default(''),
+  docType: z.string().max(50).optional().default('all'),
+  limit: z.coerce.number().int().min(1).max(20).optional().default(5),
+});
+
+router.post('/laws/sync', async (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  const sendEvent = (payload) => {
+    if (!res.writableEnded) {
+      res.write(`data: ${JSON.stringify(payload)}\n\n`);
+    }
+  };
+
+  try {
+    const parsed = lawSyncSchema.safeParse(req.body || {});
+    if (!parsed.success) {
+      sendEvent({ stage: 'error', percent: 0, error: 'Tham số đồng bộ không hợp lệ.' });
+      return res.end();
+    }
+
+    const result = await syncLawsFromPortal({
+      ...parsed.data,
+      onProgress: (info) => sendEvent(info),
+    });
+
+    sendEvent({
+      stage: 'done',
+      percent: 100,
+      message: `Hoàn tất đồng bộ ${result.synced.length} văn bản${result.errors.length ? ` (${result.errors.length} lỗi)` : ''}.`,
+      syncedCount: result.synced.length,
+      errorCount: result.errors.length,
+      errors: result.errors,
+    });
+    res.end();
+  } catch (err) {
+    sendEvent({ stage: 'error', percent: 0, error: err?.message || 'Đồng bộ Kho Luật thất bại' });
+    res.end();
   }
 });
 

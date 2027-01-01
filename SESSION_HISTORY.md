@@ -900,3 +900,25 @@
 - `node --check backend/src/services/lawRagService.js` & `node --check backend/src/routes/adminRoutes.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.07s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 51 — 2027-01-01 20:03 (Thêm tính năng Đồng bộ Kho Luật trực tiếp từ Web)
+
+### 1. Mục tiêu phiên
+- Cho phép Admin đồng bộ văn bản pháp luật từ cổng công khai (`vanban.chinhphu.vn`, hỗ trợ nhận diện `vbpl.vn`) ngay trên giao diện Admin Dashboard kèm thanh tiến trình real-time.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Cài package:** `cheerio` trong `backend/package.json`.
+- **Backend:**
+  - Tạo mới [`lawSyncService.js`](file:///d:/LAW_WEB/backend/src/services/lawSyncService.js): Hỗ trợ quét danh sách văn bản mới nhất / lọc theo từ khóa / bóc chi tiết từ URL trực tiếp trên `vanban.chinhphu.vn` (tự động tải PDF/DOCX đính kèm và trích xuất văn bản qua `extractPdfPages`/`extractDocxPages`/`ocrPdfWithGemini`), kiểm tra domain chống SSRF, và phát hiện minh bạch khi `vbpl.vn` bật lớp JS chống bot.
+  - Sửa [`adminRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/adminRoutes.js): Thêm endpoint SSE `POST /api/admin/laws/sync` (validate bằng `zod`).
+- **Frontend:**
+  - Sửa [`adminApi.ts`](file:///d:/LAW_WEB/frontend/src/api/adminApi.ts): Thêm `syncAdminLawsApi` đọc SSE stream tiến trình đồng bộ.
+  - Sửa [`AdminDashboardPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/AdminDashboardPage.tsx): Thêm card **Đồng bộ tự động từ Cổng Pháp luật** trong tab Kho Luật với chọn nguồn, chế độ (quét danh sách / dán link), bộ lọc và thanh `Progress`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check backend/src/services/lawSyncService.js` & `node --check backend/src/routes/adminRoutes.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 15.63s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
