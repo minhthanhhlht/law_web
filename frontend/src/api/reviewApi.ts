@@ -43,8 +43,15 @@ export async function processDocumentApi(
   return data;
 }
 
-export function getReviewHistoryApi(): Promise<{ items: HistoryItem[] }> {
-  return apiRequest<{ items: HistoryItem[] }>('/api/review/history?limit=30');
+export function getReviewHistoryApi(q?: string): Promise<{ items: HistoryItem[] }> {
+  const qs = q?.trim() ? `&q=${encodeURIComponent(q.trim())}` : '';
+  return apiRequest<{ items: HistoryItem[] }>(`/api/review/history?limit=50${qs}`);
+}
+
+export function deleteReviewSessionApi(conversationId: string): Promise<{ ok: boolean; id: string }> {
+  return apiRequest<{ ok: boolean; id: string }>(`/api/review/${conversationId}`, {
+    method: 'DELETE',
+  });
 }
 
 export function getReviewSessionApi(conversationId: string): Promise<{

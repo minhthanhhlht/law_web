@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import {
   AiStepIndicator,
   Badge,
@@ -8,16 +9,19 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  ConfirmDialog,
   CopyButton,
   Dialog,
   Drawer,
   EmptyState,
   FileUpload,
   PageHeader,
+  SearchInput,
   Tabs,
   useToast,
 } from '@mtdd/ui';
 import {
+  deleteReviewSessionApi,
   downloadReviewDocxApi,
   getReviewHistoryApi,
   getReviewSessionApi,
@@ -67,6 +71,9 @@ export function ReviewPage() {
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [historyQuery, setHistoryQuery] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<HistoryItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [shareOpen, setShareOpen] = useState(false);
   const [shareUrl, setShareUrl] = useState('');
@@ -238,6 +245,28 @@ export function ReviewPage() {
     }
   }
 
+  async function handleConfirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await deleteReviewSessionApi(deleteTarget.id);
+      setHistory((prev) => prev.filter((x) => x.id !== deleteTarget.id));
+      if (session?.id === deleteTarget.id) {
+        setSession(null);
+        setFindings([]);
+        setMessages([]);
+        setActiveHighlight(null);
+        setActiveFindingIdx(null);
+      }
+      toast.success('Đã xóa phiên rà soát', deleteTarget.title);
+      setDeleteTarget(null);
+    } catch (err) {
+      toast.error('Lỗi xóa phiên', err instanceof Error ? err.message : 'Thất bại');
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   async function handleSaveProposal(itemIndex: number, edits: ProposedEdit[]) {
     if (!session) return;
     const res = await patchFindingApi(session.id, itemIndex, edits);
@@ -286,6 +315,15 @@ export function ReviewPage() {
   const visibleFindings = showSafe
     ? findings
     : findings.filter((f) => f.muc_do !== 'An toàn');
+
+  const filteredHistory = history.filter((item) => {
+    const q = historyQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      item.title.toLowerCase().includes(q) ||
+      item.original_filename.toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div className="space-y-4">
@@ -469,30 +507,69 @@ export function ReviewPage() {
         open={historyOpen}
         onClose={() => setHistoryOpen(false)}
         title="Lịch sử rà soát hợp đồng"
-        description="Chọn một phiên cũ để xem lại kết quả và tiếp tục hỏi đáp"
+        description="Tìm kiếm, mở lại hoặc xóa các phiên đã rà soát"
         size="md"
       >
-        <div className="space-y-2">
-          {history.length === 0 ? (
-            <EmptyState title="Chưa có lịch sử" description="Bạn chưa rà soát hợp đồng nào." />
+        <div className="space-y-3">
+          <SearchInput
+            value={historyQuery}
+            onChange={setHistoryQuery}
+            placeholder="Tìm theo tên hợp đồng hoặc tên file..."
+          />
+
+          {filteredHistory.length === 0 ? (
+            <EmptyState
+              title={history.length === 0 ? 'Chưa có lịch sử' : 'Không tìm thấy phiên phù hợp'}
+              description={
+                history.length === 0
+                  ? 'Bạn chưa rà soát hợp đồng nào.'
+                  : 'Thử tìm với từ khóa khác.'
+              }
+            />
           ) : (
-            history.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleLoadSession(item.id)}
-                className="w-full text-left rounded-lg border p-3 hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer flex items-center justify-between gap-2"
-              >
-                <div className="min-w-0">
-                  <div className="font-medium text-sm truncate">{item.title}</div>
-                  <div className="text-xs opacity-60 truncate">{item.original_filename}</div>
+            <div className="space-y-2">
+              {filteredHistory.map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-lg border p-3 hover:bg-black/5 dark:hover:bg-white/5 flex items-center justify-between gap-2"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleLoadSession(item.id)}
+                    className="flex-1 min-w-0 text-left cursor-pointer"
+                  >
+                    <div className="font-medium text-sm truncate">{item.title}</div>
+                    <div className="text-xs opacity-60 truncate">{item.original_filename}</div>
+                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Badge tone="slate">{item.quality}</Badge>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      title="Xóa phiên rà soát"
+                      onClick={() => setDeleteTarget(item)}
+                    >
+                      <Trash2 className="h-4 w-4 text-rose-500" />
+                    </Button>
+                  </div>
                 </div>
-                <Badge tone="slate">{item.quality}</Badge>
-              </button>
-            ))
+              ))}
+            </div>
           )}
         </div>
       </Drawer>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+        title="Xác nhận xóa phiên rà soát"
+        description={`Bạn có chắc muốn xóa "${deleteTarget?.title || ''}"? Dữ liệu phân tích và file đã tải lên sẽ bị xóa vĩnh viễn.`}
+        confirmLabel="Xóa"
+        cancelLabel="Hủy"
+        tone="danger"
+        loading={deleting}
+      />
 
       <Dialog
         open={shareOpen}

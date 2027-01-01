@@ -248,17 +248,56 @@ router.get('/history', requireAuth, async (req, res, next) => {
   try {
     const skip = Math.max(0, Number(req.query.skip || 0));
     const limit = Math.min(100, Math.max(1, Number(req.query.limit || 20)));
+    const q = String(req.query.q || '').trim();
+
+    const params = [req.user.id];
+    let searchClause = '';
+    if (q) {
+      params.push(`%${q}%`);
+      searchClause = `AND (title ILIKE $2 OR original_filename ILIKE $2)`;
+    }
+    params.push(limit, skip);
 
     const result = await query(
       `SELECT id, title, original_filename, quality, summary, created_at, updated_at
        FROM review_sessions
-       WHERE user_id = $1
+       WHERE user_id = $1 ${searchClause}
        ORDER BY created_at DESC
-       LIMIT $2 OFFSET $3`,
-      [req.user.id, limit, skip]
+       LIMIT $${params.length - 1} OFFSET $${params.length}`,
+      params
     );
 
     return res.json({ items: result.rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/:conversationId', requireAuth, async (req, res, next) => {
+  try {
+    const { conversationId } = req.params;
+    const sessionRes = await query(
+      'SELECT id, user_id, original_file_path, pdf_file_path FROM review_sessions WHERE id = $1',
+      [conversationId]
+    );
+    if (sessionRes.rowCount === 0) {
+      return res.status(404).json({ error: 'Session not found' });
+    }
+    const session = sessionRes.rows[0];
+    if (session.user_id !== req.user.id && !isAdminRole(req.user.role)) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    await query('DELETE FROM review_sessions WHERE id = $1', [conversationId]);
+
+    if (session.original_file_path) {
+      fs.promises.unlink(session.original_file_path).catch(() => {});
+    }
+    if (session.pdf_file_path && session.pdf_file_path !== session.original_file_path) {
+      fs.promises.unlink(session.pdf_file_path).catch(() => {});
+    }
+
+    return res.json({ ok: true, id: conversationId });
   } catch (err) {
     next(err);
   }

@@ -655,3 +655,22 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.23s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+---
+
+## Phiên 36 — 2027-01-01 17:11 (Thêm tìm kiếm & nút xóa trong Lịch sử rà soát hợp đồng)
+
+### 1. Mục tiêu phiên
+- Bổ sung thanh tìm kiếm theo tên hợp đồng/tên file và nút xóa phiên rà soát (kèm hộp thoại xác nhận) trong Drawer Lịch sử rà soát hợp đồng.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`reviewRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/reviewRoutes.js): Hỗ trợ query `?q=` trong `GET /api/review/history` và thêm endpoint `DELETE /api/review/:conversationId` (kiểm tra quyền sở hữu/IDOR, xóa DB và xóa file gốc/PDF trên ổ đĩa).
+- **Frontend:**
+  - Sửa [`reviewApi.ts`](file:///d:/LAW_WEB/frontend/src/api/reviewApi.ts): Thêm tham số `q` cho `getReviewHistoryApi` và thêm `deleteReviewSessionApi`.
+  - Sửa [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx): Thêm `SearchInput`, nút xóa (`Trash2`) và `ConfirmDialog` trong Drawer Lịch sử.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check` cho `reviewRoutes.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 12.39s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
