@@ -311,13 +311,15 @@ export function ChatPage() {
   })();
 
   const conversationListContent = (
-    <div className="flex flex-col gap-2.5 flex-1 min-h-0">
-      <SearchInput
-        value={historyQuery}
-        onChange={setHistoryQuery}
-        placeholder="Tìm cuộc trò chuyện..."
-      />
-      <div className="flex-1 min-h-0 overflow-y-auto space-y-1 pr-1">
+    <div className="flex flex-col gap-2 flex-1 min-h-0">
+      <div className="[&_input]:!h-8 [&_input]:!min-h-0 [&_input]:!py-1 [&_input]:!text-xs">
+        <SearchInput
+          value={historyQuery}
+          onChange={setHistoryQuery}
+          placeholder="Tìm cuộc trò chuyện..."
+        />
+      </div>
+      <div className="flex-1 min-h-0 overflow-y-auto space-y-0.5 pr-1">
         {filteredHistory.length === 0 ? (
           <EmptyState
             title={history.length === 0 ? 'Chưa có cuộc trò chuyện' : 'Không tìm thấy'}
@@ -333,10 +335,10 @@ export function ChatPage() {
             return (
               <div
                 key={item.id}
-                className={`rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-1.5 transition-colors ${
+                className={`rounded-md px-2 py-1 flex items-center justify-between gap-1 transition-colors ${
                   isActive
-                    ? 'border-blue-400 bg-blue-50/70 dark:border-blue-700 dark:bg-blue-950/40'
-                    : 'border-zinc-200/80 dark:border-zinc-800 hover:bg-black/5 dark:hover:bg-white/5'
+                    ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-200'
+                    : 'hover:bg-zinc-100 dark:hover:bg-zinc-800/70'
                 }`}
               >
                 <button

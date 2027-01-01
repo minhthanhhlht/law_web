@@ -1504,3 +1504,19 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.80s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 83 — 2027-01-01 23:00 (Thu gọn tối đa danh sách cuộc trò chuyện & ô tìm kiếm trên ChatPage)
+
+### 1. Mục tiêu phiên
+- Làm gọn thanh tìm kiếm và chuyển các mục cuộc trò chuyện sang dạng danh sách phẳng gọn gàng (bỏ viền card từng dòng) để hiển thị được nhiều cuộc trò chuyện hơn.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Frontend:**
+  - Sửa [`ChatPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ChatPage.tsx): Thu nhỏ chiều cao `SearchInput` (`!h-8 !py-1 !text-xs`), bỏ viền card trên từng dòng cuộc trò chuyện, đổi sang `rounded-md px-2 py-1` và `space-y-0.5`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 11.91s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
