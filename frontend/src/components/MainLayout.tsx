@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { PanelLeftClose, PanelLeftOpen, Shield } from 'lucide-react';
-import { AppShell, Badge, Button, ThemeToggle, type NavItem } from '@mtdd/ui';
+import { AppShell, Badge, Button, StatusPill, ThemeToggle, type NavItem } from '@mtdd/ui';
 import { useAuth } from '../contexts/AuthContext';
 import { isAdminRole } from '../types/auth';
 import {
@@ -15,7 +15,20 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
+  const [aiStatus, setAiStatus] = useState<{
+    provider: string;
+    configured: boolean;
+  } | null>(null);
   const adminMode = isAdminSubdomain();
+
+  useEffect(() => {
+    fetch('/api/health')
+      .then((r) => r.json())
+      .then((data) => {
+        if (data?.ai) setAiStatus(data.ai);
+      })
+      .catch(() => {});
+  }, [location.pathname]);
 
   const navItems: NavItem[] = adminMode
     ? [
@@ -107,6 +120,14 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
       }
       topbarRight={
         <div className="flex items-center gap-3">
+          {aiStatus && (
+            <StatusPill
+              tone={aiStatus.configured ? 'green' : 'amber'}
+              pulse={aiStatus.configured}
+            >
+              AI: {aiStatus.provider.toUpperCase()} {aiStatus.configured ? '· Sẵn sàng' : '· Chưa có Key'}
+            </StatusPill>
+          )}
           {!adminMode && isAdminRole(user?.role) && (
             <Button
               variant="soft"

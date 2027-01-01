@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { v4 as uuidv4 } from 'uuid';
 import { env } from './config/env.js';
+import { query } from './config/db.js';
 import adminRoutes from './routes/adminRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import chatRoutes from './routes/chatRoutes.js';
@@ -36,8 +37,39 @@ app.use(
 );
 app.use(express.json({ limit: '10mb' }));
 
-app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, service: 'law-web-backend' });
+app.get('/api/health', async (_req, res) => {
+  try {
+    await query('SELECT 1');
+    const aiRes = await query(
+      `SELECT provider, model_basic, model_advanced,
+              (api_key_encrypted IS NOT NULL AND api_key_encrypted <> '') AS has_api_key
+       FROM ai_provider_configs
+       WHERE is_enabled = TRUE
+       ORDER BY is_default DESC, updated_at DESC
+       LIMIT 1`
+    );
+    const activeAi = aiRes.rows[0] || null;
+    const hasEnvKey =
+      (activeAi?.provider === 'gemini' && Boolean(env.geminiApiKey)) ||
+      (activeAi?.provider === 'claude' && Boolean(env.anthropicApiKey)) ||
+      (activeAi?.provider === 'openai' && Boolean(env.openaiApiKey));
+
+    res.json({
+      ok: true,
+      service: 'law-web-backend',
+      db: 'connected',
+      ai: activeAi
+        ? {
+            provider: activeAi.provider,
+            model_basic: activeAi.model_basic,
+            model_advanced: activeAi.model_advanced,
+            configured: Boolean(activeAi.has_api_key || hasEnvKey),
+          }
+        : null,
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, service: 'law-web-backend', db: 'error', error: err.message });
+  }
 });
 
 app.use('/api/auth', authRoutes);

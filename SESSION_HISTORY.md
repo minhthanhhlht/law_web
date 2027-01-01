@@ -553,3 +553,22 @@
 - `node --check` cho `aiProviderService.js` & `adminRoutes.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.04s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000` và đẩy code lên `origin/main`.
+
+---
+
+## Phiên 30 — 2027-01-01 16:46 (Hiển thị trạng thái kết nối AI hiện tại trên Admin Dashboard & Header)
+
+### 1. Mục tiêu phiên
+- Hiển thị trạng thái kết nối trực tiếp (`Đang kết nối`, `Đang kiểm tra`, `Lỗi kết nối`, `Chưa có Key`) cho từng AI Provider trên Admin Dashboard và trạng thái AI mặc định trên thanh Header chung.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`server.js`](file:///d:/LAW_WEB/backend/src/server.js): Mở rộng `GET /api/health` kiểm tra kết nối DB (`SELECT 1`) và trả về trạng thái provider AI mặc định (`provider`, `model_basic`, `model_advanced`, `configured`).
+- **Frontend:**
+  - Sửa [`MainLayout.tsx`](file:///d:/LAW_WEB/frontend/src/components/MainLayout.tsx): Hiển thị `StatusPill` trạng thái AI mặc định (`AI: GEMINI · Sẵn sàng` / `Chưa có Key`) trên `topbarRight`.
+  - Sửa [`AdminDashboardPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/AdminDashboardPage.tsx): Tự động kiểm tra kết nối cho các provider đã có API key khi mở trang và cập nhật `StatusPill` (`Đang kết nối` / `Đang kiểm tra` / `Lỗi kết nối` / `Chưa có Key`) trên từng thẻ provider.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check` cho `server.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 12.09s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

@@ -15,6 +15,7 @@ import {
   Pagination,
   Select,
   StatCard,
+  StatusPill,
   Switch,
   Tabs,
   Textarea,
@@ -53,6 +54,9 @@ export function AdminDashboardPage() {
   const [aiItems, setAiItems] = useState<AiProviderConfig[]>([]);
   const [apiKeys, setApiKeys] = useState<Record<string, string>>({});
   const [providerModels, setProviderModels] = useState<Record<string, AiModelOption[]>>({});
+  const [connStatus, setConnStatus] = useState<
+    Record<string, { state: 'idle' | 'checking' | 'connected' | 'error'; detail?: string }>
+  >({});
   const [savingProvider, setSavingProvider] = useState<string | null>(null);
   const [testingProvider, setTestingProvider] = useState<string | null>(null);
 
@@ -92,13 +96,37 @@ export function AdminDashboardPage() {
 
       for (const item of aiRes.items) {
         if (item.has_api_key) {
+          setConnStatus((prev) => ({
+            ...prev,
+            [item.provider]: { state: 'checking', detail: 'Đang kiểm tra kết nối...' },
+          }));
           fetchAiModelsApi(item.provider)
             .then((mRes) => {
               if (mRes.items?.length) {
                 setProviderModels((prev) => ({ ...prev, [item.provider]: mRes.items }));
               }
+              setConnStatus((prev) => ({
+                ...prev,
+                [item.provider]: {
+                  state: 'connected',
+                  detail: `Đã kết nối (${mRes.items?.length || 0} model khả dụng)`,
+                },
+              }));
             })
-            .catch(() => {});
+            .catch((err) => {
+              setConnStatus((prev) => ({
+                ...prev,
+                [item.provider]: {
+                  state: 'error',
+                  detail: err instanceof Error ? err.message : 'Lỗi kết nối API',
+                },
+              }));
+            });
+        } else {
+          setConnStatus((prev) => ({
+            ...prev,
+            [item.provider]: { state: 'idle', detail: 'Chưa cấu hình API Key' },
+          }));
         }
       }
     } catch (err) {
@@ -144,11 +172,22 @@ export function AdminDashboardPage() {
 
   async function handleTestProvider(provider: AiProviderName) {
     setTestingProvider(provider);
+    setConnStatus((prev) => ({
+      ...prev,
+      [provider]: { state: 'checking', detail: 'Đang kiểm tra kết nối...' },
+    }));
     try {
       const res = await testAiSettingApi(provider, apiKeys[provider]);
       if (res.models && res.models.length > 0) {
         setProviderModels((prev) => ({ ...prev, [provider]: res.models! }));
       }
+      setConnStatus((prev) => ({
+        ...prev,
+        [provider]: {
+          state: 'connected',
+          detail: `Đã kết nối (${res.models?.length || 0} model khả dụng)`,
+        },
+      }));
       toast.success(
         'Kết nối thành công',
         `${PROVIDER_LABELS[provider]}: ${res.sample || 'OK'}${
@@ -156,7 +195,12 @@ export function AdminDashboardPage() {
         }`
       );
     } catch (err) {
-      toast.error('Kết nối thất bại', err instanceof Error ? err.message : 'Kiểm tra lại API Key');
+      const msg = err instanceof Error ? err.message : 'Kiểm tra lại API Key';
+      setConnStatus((prev) => ({
+        ...prev,
+        [provider]: { state: 'error', detail: msg },
+      }));
+      toast.error('Kết nối thất bại', msg);
     } finally {
       setTestingProvider(null);
     }
@@ -283,12 +327,36 @@ export function AdminDashboardPage() {
                   <CardTitle>{PROVIDER_LABELS[item.provider]}</CardTitle>
                   <div className="flex items-center gap-1.5">
                     {item.is_default && <Badge tone="primary">Mặc định</Badge>}
-                    <Badge tone={item.has_api_key ? 'success' : 'warning'}>
-                      {item.has_api_key ? 'Đã có Key' : 'Chưa có Key'}
-                    </Badge>
+                    {(() => {
+                      const st = connStatus[item.provider];
+                      if (st?.state === 'connected') {
+                        return (
+                          <StatusPill tone="green" pulse>
+                            Đang kết nối
+                          </StatusPill>
+                        );
+                      }
+                      if (st?.state === 'checking') {
+                        return (
+                          <StatusPill tone="cyan" pulse>
+                            Đang kiểm tra
+                          </StatusPill>
+                        );
+                      }
+                      if (st?.state === 'error') {
+                        return <StatusPill tone="red">Lỗi kết nối</StatusPill>;
+                      }
+                      return (
+                        <StatusPill tone={item.has_api_key ? 'amber' : 'neutral'}>
+                          {item.has_api_key ? 'Chưa kiểm tra' : 'Chưa có Key'}
+                        </StatusPill>
+                      );
+                    })()}
                   </div>
                 </div>
-                <CardDescription>Mã hóa AES-256-GCM khi lưu DB</CardDescription>
+                <CardDescription>
+                  {connStatus[item.provider]?.detail || 'Mã hóa AES-256-GCM khi lưu DB'}
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className="flex items-center justify-between">
