@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Loader2, Square, Trash2 } from 'lucide-react';
 import {
-  AiStepIndicator,
   Badge,
   Button,
   Card,
@@ -397,11 +396,36 @@ export function ReviewPage() {
             <ExpiredLawBanner laws={session.het_hieu_luc} />
 
             {reviewing && (
-              <div className="flex items-center justify-between gap-2 rounded-lg border p-3">
-                <AiStepIndicator label={reasoningText || 'AI đang phân tích...'} active />
-                <Button size="sm" variant="danger" onClick={handleStopStream}>
-                  Dừng
-                </Button>
+              <div className="rounded-xl border border-blue-200/80 dark:border-blue-800/50 bg-gradient-to-r from-blue-50/90 via-indigo-50/60 to-white dark:from-blue-950/40 dark:via-indigo-950/20 dark:to-zinc-900 p-3.5 shadow-sm space-y-2.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="h-7 w-7 rounded-full bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-blue-950 dark:text-blue-100 truncate">
+                        {reasoningText || 'AI đang phân tích hợp đồng...'}
+                      </div>
+                      <div className="text-[11px] opacity-70">
+                        {findings.length > 0
+                          ? `Đã trích xuất ${findings.length} điểm lưu ý...`
+                          : 'Đang đối chiếu điều khoản & căn cứ pháp luật'}
+                      </div>
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="gap-1.5 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40 shrink-0"
+                    onClick={handleStopStream}
+                  >
+                    <Square className="h-3 w-3 fill-current" />
+                    <span>Dừng</span>
+                  </Button>
+                </div>
+                <div className="h-1 w-full rounded-full bg-blue-100 dark:bg-blue-950 overflow-hidden">
+                  <div className="h-full w-2/3 rounded-full bg-gradient-to-r from-blue-500 via-indigo-500 to-blue-400 animate-pulse" />
+                </div>
               </div>
             )}
 

@@ -674,3 +674,17 @@
 - `node --check` cho `reviewRoutes.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 12.39s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+---
+
+## Phiên 37 — 2027-01-01 17:13 (Làm đẹp giao diện khối trạng thái AI đang phân tích)
+
+### 1. Mục tiêu phiên
+- Thiết kế lại khối thông báo tiến trình `reviewing` trên trang Rà soát hợp đồng cho hiện đại, mượt mà và trực quan hơn.
+
+### 2. Chi tiết thay đổi
+- **Sửa [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx):** Thay thế khối viền thô bằng card gradient xanh nhẹ kèm icon spinner (`Loader2`), dòng trạng thái + số điểm rủi ro đã trích xuất, thanh tiến trình động và nút `Dừng` tinh gọn (`Square`).
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.96s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
