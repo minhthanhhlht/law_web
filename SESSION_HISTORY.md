@@ -586,3 +586,17 @@
 
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - Tạo thành công file `.docx` (`18.575 bytes`) và đẩy lên `origin/main`.
+
+---
+
+## Phiên 32 — 2027-01-01 16:57 (Sửa lỗi layout bị ép `Tabs` ở cột trái trang Review)
+
+### 1. Mục tiêu phiên
+- Khắc phục lỗi giao diện khiến thanh `Tabs` (`Rủi ro`, `Tóm tắt`, `Hỏi đáp AI`) ở cột trái của `ReviewPage.tsx` bị bẹp/cắt mất nửa trên khi danh sách thẻ rủi ro dài.
+
+### 2. Chi tiết thay đổi
+- **Sửa [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx):** Thay `flex flex-col gap-3` bằng `space-y-3 overflow-y-auto pr-1 h-full` trên cột trái (`lg:col-span-2`) để các thành phần con không bị `flex-shrink`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 15.23s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
