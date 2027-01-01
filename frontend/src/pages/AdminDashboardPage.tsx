@@ -89,7 +89,7 @@ export function AdminDashboardPage() {
   const [uploadingLaw, setUploadingLaw] = useState(false);
   const [lawProgress, setLawProgress] = useState<LawUploadProgress | null>(null);
 
-  const [syncSource, setSyncSource] = useState<'chinhphu' | 'vbpl'>('chinhphu');
+  const [syncSource, setSyncSource] = useState<'chinhphu' | 'congbao' | 'vbpl'>('chinhphu');
   const [syncMode, setSyncMode] = useState<'latest' | 'url'>('latest');
   const [syncUrl, setSyncUrl] = useState('');
   const [syncKeyword, setSyncKeyword] = useState('');
@@ -548,7 +548,7 @@ export function AdminDashboardPage() {
             <CardHeader>
               <CardTitle>Đồng bộ tự động từ Cổng Pháp luật</CardTitle>
               <CardDescription>
-                Tự động tải văn bản mới nhất hoặc theo link từ Cổng TTĐT Chính phủ (vanban.chinhphu.vn) và VBPL (vbpl.vn) vào Kho Luật
+                Tự động tải văn bản mới nhất hoặc theo link từ Cổng TTĐT Chính phủ (vanban.chinhphu.vn), Công báo (congbao.chinhphu.vn) và VBPL vào Kho Luật
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -557,9 +557,10 @@ export function AdminDashboardPage() {
                   <Field label="Nguồn văn bản">
                     <Select
                       value={syncSource}
-                      onChange={(v) => setSyncSource(v as 'chinhphu' | 'vbpl')}
+                      onChange={(v) => setSyncSource(v as 'chinhphu' | 'congbao' | 'vbpl')}
                       options={[
                         { value: 'chinhphu', label: 'vanban.chinhphu.vn (Chính phủ)' },
+                        { value: 'congbao', label: 'congbao.chinhphu.vn (Công báo)' },
                         { value: 'vbpl', label: 'vbpl.vn (Bộ Tư pháp)' },
                       ]}
                     />
@@ -590,10 +591,10 @@ export function AdminDashboardPage() {
                 </div>
 
                 {syncMode === 'url' ? (
-                  <Field label="Link chi tiết văn bản (vanban.chinhphu.vn hoặc vbpl.vn)">
+                  <Field label="Link chi tiết văn bản (vanban.chinhphu.vn, congbao.chinhphu.vn hoặc vbpl.vn)">
                     <Input
                       required
-                      placeholder="https://vanban.chinhphu.vn/?pageid=27160&docid=221026"
+                      placeholder="https://congbao.chinhphu.vn/van-ban/..."
                       value={syncUrl}
                       onChange={(e) => setSyncUrl(e.target.value)}
                     />
@@ -639,7 +640,7 @@ export function AdminDashboardPage() {
 
                 <div className="flex items-center justify-between gap-3 flex-wrap">
                   <span className="text-xs opacity-70">
-                    Lưu ý: vanban.chinhphu.vn hỗ trợ quét danh sách &amp; tải PDF tự động; vbpl.vn hiện có JS chống bot nên chỉ dùng được nếu không bị chặn.
+                    vanban.chinhphu.vn &amp; congbao.chinhphu.vn hỗ trợ quét danh sách &amp; tải PDF/toàn văn tự động; vbpl.vn hiện có JS chống bot.
                   </span>
                   <Button type="submit" loading={syncingLaws} disabled={syncingLaws}>
                     {syncingLaws ? 'Đang đồng bộ...' : 'Bắt đầu đồng bộ'}

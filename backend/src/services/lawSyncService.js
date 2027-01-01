@@ -13,6 +13,8 @@ const ALLOWED_HOSTS = new Set([
   'vanban.chinhphu.vn',
   'datafiles.chinhphu.vn',
   'chinhphu.vn',
+  'congbao.chinhphu.vn',
+  'congbaocdn.chinhphu.vn',
   'vbpl.vn',
 ]);
 
@@ -194,6 +196,97 @@ async function fetchChinhPhuList({ keyword = '', docType = '', limit = 5 }) {
   return candidates.slice(0, limit);
 }
 
+async function fetchCongBaoList({ keyword = '', docType = '', limit = 5 }) {
+  const html = await fetchText('https://congbao.chinhphu.vn/van-ban-dang-cong-bao.htm');
+  const $ = cheerio.load(html);
+  const seen = new Set();
+  const candidates = [];
+
+  $('a[href^="/van-ban/"]').each((_, el) => {
+    const href = $(el).attr('href') || '';
+    if (!href || seen.has(href)) return;
+
+    const label = $(el).text().replace(/\s+/g, ' ').trim();
+    if (!label || label.length < 8) return;
+
+    const hay = label.toLowerCase();
+    if (keyword && !hay.includes(keyword.toLowerCase())) return;
+    if (docType && docType !== 'all' && !hay.includes(docType.toLowerCase())) return;
+
+    seen.add(href);
+    candidates.push({
+      url: `https://congbao.chinhphu.vn${href}`,
+      label,
+    });
+  });
+
+  return candidates.slice(0, limit);
+}
+
+async function parseCongBaoDetail(detailUrl) {
+  const html = await fetchText(detailUrl);
+  const $ = cheerio.load(html);
+
+  const meta = {};
+  $('.popup__detail--thuoctinh tr, table tr').each((_, tr) => {
+    const cells = $(tr).find('td, th');
+    if (cells.length >= 2) {
+      const key = $(cells[0]).text().replace(/\s+/g, ' ').trim().toLowerCase();
+      const val = $(cells[1]).text().replace(/\s+/g, ' ').trim();
+      if (key && val) meta[key] = val;
+    }
+  });
+
+  const pageTitle = $('title').text().replace(/\s+/g, ' ').trim();
+  const number = meta['số ký hiệu'] || meta['số hiệu'] || '';
+  const issuedOn = normalizeDateIso(meta['ngày ban hành']);
+  const effectiveFrom = normalizeDateIso(meta['ngày có hiệu lực']);
+  const agency = meta['cơ quan ban hành'] || '';
+  const rawType = meta['loại văn bản'] || '';
+  const statusText = (meta['tình trạng hiệu lực'] || meta['trạng thái'] || '').toLowerCase();
+  const effStatus = statusText.includes('hết hiệu lực')
+    ? 0
+    : statusText.includes('chưa có hiệu lực')
+      ? 2
+      : 1;
+
+  // Prefer official PDF attachment if available (cleanest fulltext), fallback to HTML tab
+  let contentText = '';
+  const pdfHref =
+    $('a[href*="congbaocdn.chinhphu.vn"], a[href*=".pdf"]')
+      .filter((_, a) => /congbaocdn\.chinhphu\.vn|\.pdf/i.test($(a).attr('href') || ''))
+      .first()
+      .attr('href') || '';
+
+  if (pdfHref) {
+    const fullPdfUrl = pdfHref.startsWith('http')
+      ? pdfHref
+      : `https://congbao.chinhphu.vn${pdfHref.startsWith('/') ? '' : '/'}${pdfHref}`;
+    contentText = await downloadAndExtractAttachment(fullPdfUrl).catch(() => '');
+  }
+
+  if (contentText.length < 80) {
+    contentText = $('.content.show_tab, .content--main, .box-content').first().text().replace(/\s+\n/g, '\n').trim();
+  }
+
+  if (!contentText || contentText.length < 20) {
+    throw new Error(`Không trích xuất được nội dung từ ${detailUrl}`);
+  }
+
+  const idMatch = detailUrl.match(/-(\d+)\.htm/i);
+  return {
+    ref: number ? buildRef(number, idMatch ? `CB_${idMatch[1]}` : undefined) : '',
+    number,
+    title: pageTitle.slice(0, 480),
+    type: rawType ? normalizeDocType(rawType, pageTitle) : '',
+    agency,
+    eff_status: effStatus,
+    issued_on: issuedOn,
+    effective_from: effectiveFrom,
+    content_text: contentText,
+  };
+}
+
 async function parseVbplDetail(detailUrl) {
   const html = await fetchText(detailUrl);
   if (html.includes('/_fec_sbu/') || html.includes('Portal VBPL - Đang tải nội dung')) {
@@ -246,7 +339,9 @@ export async function syncLawsFromPortal({
     const payload =
       source === 'vbpl' || targetUrl.includes('vbpl.vn')
         ? await parseVbplDetail(targetUrl)
-        : await parseChinhPhuDetail(targetUrl);
+        : source === 'congbao' || targetUrl.includes('congbao.chinhphu.vn')
+          ? await parseCongBaoDetail(targetUrl)
+          : await parseChinhPhuDetail(targetUrl);
 
     onProgress?.({ stage: 'indexing', percent: 55, message: `Đang đánh chỉ mục ${payload.number}...` });
     const doc = await ingestLawDocument({
@@ -268,17 +363,21 @@ export async function syncLawsFromPortal({
     throw new Error('Không tìm thấy danh sách văn bản từ vbpl.vn.');
   }
 
+  const portalLabel = source === 'congbao' ? 'congbao.chinhphu.vn' : 'vanban.chinhphu.vn';
   onProgress?.({
     stage: 'fetching',
     percent: 10,
     message: keyword
-      ? `Đang tìm văn bản "${keyword}" trên vanban.chinhphu.vn...`
-      : 'Đang lấy danh sách văn bản mới nhất từ vanban.chinhphu.vn...',
+      ? `Đang tìm văn bản "${keyword}" trên ${portalLabel}...`
+      : `Đang lấy danh sách văn bản mới nhất từ ${portalLabel}...`,
   });
 
-  const list = await fetchChinhPhuList({ keyword, docType, limit: safeLimit });
+  const list =
+    source === 'congbao'
+      ? await fetchCongBaoList({ keyword, docType, limit: safeLimit })
+      : await fetchChinhPhuList({ keyword, docType, limit: safeLimit });
   if (list.length === 0) {
-    throw new Error('Không tìm thấy văn bản phù hợp trên trang danh sách vanban.chinhphu.vn.');
+    throw new Error(`Không tìm thấy văn bản phù hợp trên trang danh sách ${portalLabel}.`);
   }
 
   for (let i = 0; i < list.length; i++) {
@@ -293,7 +392,10 @@ export async function syncLawsFromPortal({
     });
 
     try {
-      const payload = await parseChinhPhuDetail(item.url);
+      const payload =
+        source === 'congbao'
+          ? await parseCongBaoDetail(item.url)
+          : await parseChinhPhuDetail(item.url);
       const doc = await ingestLawDocument(payload);
       synced.push(doc);
     } catch (err) {

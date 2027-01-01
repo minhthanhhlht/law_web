@@ -280,7 +280,7 @@ export interface LawSyncProgress {
 
 export async function syncAdminLawsApi(
   payload: {
-    source: 'chinhphu' | 'vbpl';
+    source: 'chinhphu' | 'congbao' | 'vbpl';
     mode: 'latest' | 'url';
     url?: string;
     keyword?: string;

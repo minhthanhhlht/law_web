@@ -256,7 +256,7 @@ router.post('/laws/upload', uploadLawFile.single('file'), async (req, res, next)
 });
 
 const lawSyncSchema = z.object({
-  source: z.enum(['chinhphu', 'vbpl']).default('chinhphu'),
+  source: z.enum(['chinhphu', 'congbao', 'vbpl']).default('chinhphu'),
   mode: z.enum(['latest', 'url']).default('latest'),
   url: z.string().max(1000).optional().default(''),
   keyword: z.string().max(200).optional().default(''),

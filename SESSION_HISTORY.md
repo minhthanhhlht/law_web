@@ -1070,3 +1070,23 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 16.92s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 60 — 2027-01-01 21:08 (Tích hợp thêm nguồn đồng bộ `congbao.chinhphu.vn`)
+
+### 1. Mục tiêu phiên
+- Tích hợp thêm Cổng Công báo điện tử Chính phủ (`congbao.chinhphu.vn`) vào tính năng Đồng bộ Kho Luật tự động trên Admin Dashboard.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`lawSyncService.js`](file:///d:/LAW_WEB/backend/src/services/lawSyncService.js): Thêm `congbao.chinhphu.vn` & `congbaocdn.chinhphu.vn` vào `ALLOWED_HOSTS`, bổ sung `fetchCongBaoList` (lấy danh sách `/van-ban/...`) và `parseCongBaoDetail` (ưu tiên tải PDF chính thức từ `congbaocdn.chinhphu.vn` hoặc đọc toàn văn HTML `.content.show_tab`).
+  - Sửa [`adminRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/adminRoutes.js): Mở rộng `lawSyncSchema` chấp nhận `source: 'congbao'`.
+- **Frontend:**
+  - Sửa [`adminApi.ts`](file:///d:/LAW_WEB/frontend/src/api/adminApi.ts) & [`AdminDashboardPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/AdminDashboardPage.tsx): Thêm lựa chọn `congbao.chinhphu.vn (Công báo)` trong dropdown Nguồn văn bản.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check` cho `lawSyncService.js` & `adminRoutes.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.77s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
