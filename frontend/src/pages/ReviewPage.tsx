@@ -14,6 +14,7 @@ import {
   Badge,
   Button,
   ChatMessage,
+  ChatTypingIndicator,
   ConfirmDialog,
   CopyButton,
   Dialog,
@@ -84,6 +85,7 @@ export function ReviewPage() {
 
   const streamAbortRef = useRef<AbortController | null>(null);
   const streamIdRef = useRef<string>('');
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
 
   async function refreshHistory() {
     try {
@@ -97,6 +99,12 @@ export function ReviewPage() {
   useEffect(() => {
     refreshHistory();
   }, []);
+
+  useEffect(() => {
+    if (messages.length > 0 || chatting) {
+      chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }, [messages, chatting]);
 
   async function processSelectedFile(file: File) {
     const ext = file.name.split('.').pop()?.toLowerCase() || '';
@@ -608,9 +616,17 @@ export function ReviewPage() {
                 <section className="space-y-2.5 pt-3 border-t border-zinc-200/80 dark:border-zinc-800">
                   <h3 className="text-sm font-semibold">Hỏi đáp tiếp về hợp đồng</h3>
                   <div className="space-y-2">
-                    {messages.map((m, idx) => (
-                      <ChatMessage key={m.id || idx} role={m.role} content={m.content} />
-                    ))}
+                    {messages.map((m, idx) => {
+                      if (chatting && m.role === 'assistant' && !m.content) {
+                        return null;
+                      }
+                      return <ChatMessage key={m.id || idx} role={m.role} content={m.content} />;
+                    })}
+                    {chatting &&
+                      !messages[messages.length - 1]?.content && (
+                        <ChatTypingIndicator label="AI đang đọc hợp đồng và soạn câu trả lời..." />
+                      )}
+                    <div ref={chatEndRef} />
                   </div>
                 </section>
               )}

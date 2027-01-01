@@ -780,3 +780,18 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 16.59s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+---
+
+## Phiên 44 — 2027-01-01 17:37 (Hiển thị `ChatTypingIndicator` & tự động cuộn khi AI trả lời hỏi đáp hợp đồng)
+
+### 1. Mục tiêu phiên
+- Khắc phục tình trạng hiển thị bong bóng chat trắng rỗng khi người dùng gửi câu hỏi tiếp trên hợp đồng và AI đang xử lý trước khi trả token đầu tiên.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Sửa [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx):** Ẩn `ChatMessage` rỗng khi `chatting` và hiển thị `ChatTypingIndicator` ("AI đang đọc hợp đồng và soạn câu trả lời..."), đồng thời tự động cuộn mượt xuống `chatEndRef`.
+- **Sửa [`ChatPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ChatPage.tsx):** Ẩn `ChatMessage` rỗng trong lúc `streaming` để chỉ hiển thị `ChatTypingIndicator` gọn gàng.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 12.55s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

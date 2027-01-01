@@ -231,9 +231,12 @@ export function ChatPage() {
                 description="Ví dụ: Mức phạt vi phạm hợp đồng thương mại tối đa là bao nhiêu phần trăm? Hoặc hợp đồng dịch vụ cần lưu ý gì?"
               />
             ) : (
-              messages.map((m, idx) => (
-                <ChatMessage key={m.id || idx} role={m.role} content={m.content} />
-              ))
+              messages.map((m, idx) => {
+                if (streaming && m.role === 'assistant' && !m.content) {
+                  return null;
+                }
+                return <ChatMessage key={m.id || idx} role={m.role} content={m.content} />;
+              })
             )}
 
             {streaming && (
