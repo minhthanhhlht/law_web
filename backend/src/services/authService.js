@@ -20,6 +20,10 @@ function sanitizeUser(row) {
     is_active: row.is_active,
     is_premium: row.is_premium,
     balance_xu: Number(row.balance_xu || 0),
+    phone: row.phone || '',
+    company: row.company || '',
+    position: row.position || '',
+    bio: row.bio || '',
     created_at: row.created_at,
   };
 }
@@ -48,7 +52,7 @@ export async function registerUser({ email, password, name }) {
 export async function loginUser({ email, password }) {
   const normalizedEmail = email.trim().toLowerCase();
   const result = await query(
-    `SELECT id, email, password_hash, name, role, is_active, is_premium, balance_xu, created_at
+    `SELECT id, email, password_hash, name, role, is_active, is_premium, balance_xu, phone, company, position, bio, created_at
      FROM users
      WHERE email = $1`,
     [normalizedEmail]
@@ -78,9 +82,12 @@ export async function loginUser({ email, password }) {
   return { user, token: signToken(user) };
 }
 
-export async function updateUserProfile(userId, { name, current_password, new_password }) {
+export async function updateUserProfile(
+  userId,
+  { name, phone, company, position, bio, current_password, new_password }
+) {
   const existing = await query(
-    `SELECT id, email, password_hash, name, role, is_active, is_premium, balance_xu, created_at
+    `SELECT id, email, password_hash, name, role, is_active, is_premium, balance_xu, phone, company, position, bio, created_at
      FROM users WHERE id = $1`,
     [userId]
   );
@@ -108,13 +115,18 @@ export async function updateUserProfile(userId, { name, current_password, new_pa
     nextPasswordHash = await bcrypt.hash(new_password, 10);
   }
 
-  const nextName = name ? name.trim() : row.name;
+  const nextName = name !== undefined ? name.trim() : row.name;
+  const nextPhone = phone !== undefined ? phone.trim() : row.phone || '';
+  const nextCompany = company !== undefined ? company.trim() : row.company || '';
+  const nextPosition = position !== undefined ? position.trim() : row.position || '';
+  const nextBio = bio !== undefined ? bio.trim() : row.bio || '';
+
   const updated = await query(
     `UPDATE users
-     SET name = $1, password_hash = $2
-     WHERE id = $3
-     RETURNING id, email, name, role, is_active, is_premium, balance_xu, created_at`,
-    [nextName, nextPasswordHash, userId]
+     SET name = $1, phone = $2, company = $3, position = $4, bio = $5, password_hash = $6
+     WHERE id = $7
+     RETURNING id, email, name, role, is_active, is_premium, balance_xu, phone, company, position, bio, created_at`,
+    [nextName, nextPhone, nextCompany, nextPosition, nextBio, nextPasswordHash, userId]
   );
 
   return { user: sanitizeUser(updated.rows[0]) };

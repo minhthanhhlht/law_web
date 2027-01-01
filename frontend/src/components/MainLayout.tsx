@@ -112,12 +112,26 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
       navItems={navItems}
       sidebarFooter={
         <div className="space-y-1">
+          {!adminMode && isAdminRole(user?.role) && (
+            <Button
+              variant="soft"
+              size="sm"
+              className="w-full justify-start gap-2"
+              onClick={() => {
+                window.open(getAdminDomainOrigin(), '_blank', 'noopener,noreferrer');
+              }}
+              title="Admin Dashboard"
+            >
+              <Shield className="h-4 w-4 shrink-0" />
+              {!collapsed && <span>Admin Dashboard</span>}
+            </Button>
+          )}
           <Button
             variant={location.pathname.startsWith('/cai-dat') ? 'soft' : 'ghost'}
             size="sm"
             className="w-full justify-start gap-2"
             onClick={() => navigate('/cai-dat')}
-            title="Cài đặt"
+            title="Hồ sơ & Cài đặt"
           >
             <Settings className="h-4 w-4 shrink-0" />
             {!collapsed && <span>Cài đặt</span>}
@@ -165,26 +179,15 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
           ) : (
             <StatusPill tone="neutral">AI: Đã tắt</StatusPill>
           )}
-          {!adminMode && isAdminRole(user?.role) && (
-            <Button
-              variant="soft"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => {
-                window.open(getAdminDomainOrigin(), '_blank', 'noopener,noreferrer');
-              }}
-            >
-              <Shield className="h-4 w-4" />
-              <span className="hidden sm:inline">Admin Dashboard</span>
-            </Button>
-          )}
           {user && (
-            <div className="hidden sm:flex items-center gap-2 text-sm">
-              <span className="font-medium">{user.name}</span>
-              <Badge tone={user.role === 'super' ? 'primary' : user.role === 'admin' ? 'info' : 'slate'}>
-                {user.role.toUpperCase()}
-              </Badge>
-            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/cai-dat')}
+              className="hidden sm:flex items-center gap-2 text-sm font-medium hover:underline cursor-pointer"
+              title="Xem hồ sơ cá nhân"
+            >
+              <span>{user.name}</span>
+            </button>
           )}
           <ThemeToggle />
           <Button

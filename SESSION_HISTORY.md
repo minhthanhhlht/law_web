@@ -1159,3 +1159,29 @@
 - `node --check` cho `aiUsageService.js`, `aiProviderService.js`, `adminRoutes.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.84s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 64 — 2027-01-01 21:40 (Chuyển Admin Dashboard sang sidebar, bỏ badge quyền ở header & nâng cấp Profile chi tiết)
+
+### 1. Mục tiêu phiên
+- Chuyển nút **Admin Dashboard** từ header xuống sidebar (đặt ngay phía trên nút **Cài đặt**).
+- Bỏ hiển thị badge quyền (`SUPER`/`ADMIN`/`USER`) sau tên user trên thanh header.
+- Bổ sung hồ sơ chi tiết cho người dùng (`phone`, `company`, `position`, `bio`, avatar, ngày tham gia, trạng thái).
+
+### 2. Chi tiết thay đổi theo từng file
+- **Database:**
+  - Tạo mới [`005_add_user_profile_fields.sql`](file:///d:/LAW_WEB/backend/migrations/005_add_user_profile_fields.sql): Thêm `phone`, `company`, `position`, `bio` vào bảng `users`; đã chạy `npm run db:migrate`.
+- **Backend:**
+  - Sửa [`auth.js`](file:///d:/LAW_WEB/backend/src/middlewares/auth.js), [`authService.js`](file:///d:/LAW_WEB/backend/src/services/authService.js), [`authRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/authRoutes.js): Trả về và cho phép cập nhật đầy đủ các trường profile chi tiết qua `PATCH /api/auth/me`.
+- **Frontend:**
+  - Sửa [`auth.ts`](file:///d:/LAW_WEB/frontend/src/types/auth.ts) & [`authApi.ts`](file:///d:/LAW_WEB/frontend/src/api/authApi.ts): Bổ sung `phone`, `company`, `position`, `bio`.
+  - Sửa [`MainLayout.tsx`](file:///d:/LAW_WEB/frontend/src/components/MainLayout.tsx): Chuyển nút **Admin Dashboard** xuống `sidebarFooter` ngay trên nút **Cài đặt**; bỏ badge quyền ở `topbarRight` và cho phép bấm tên user để mở trang Hồ sơ & Cài đặt.
+  - Sửa [`SettingsPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/SettingsPage.tsx): Bổ sung thẻ tổng quan Profile (Avatar, Email, Quyền, Trạng thái, Ngày tham gia, Đơn vị/Chức vụ) và form cập nhật Số điện thoại, Công ty, Chức vụ, Giới thiệu bản thân.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm --prefix backend run db:migrate` → `[Migrate] Applied 005_add_user_profile_fields.sql`.
+- `node --check` cho `auth.js`, `authService.js`, `authRoutes.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 18.49s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

@@ -25,6 +25,10 @@ export function fetchMeApi(): Promise<{ user: AuthUser }> {
 
 export function updateMeApi(payload: {
   name?: string;
+  phone?: string;
+  company?: string;
+  position?: string;
+  bio?: string;
   current_password?: string;
   new_password?: string;
 }): Promise<{ user: AuthUser }> {

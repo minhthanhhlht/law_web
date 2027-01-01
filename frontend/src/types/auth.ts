@@ -12,6 +12,10 @@ export interface AuthUser {
   is_active: boolean;
   is_premium: boolean;
   balance_xu: number;
+  phone?: string;
+  company?: string;
+  position?: string;
+  bio?: string;
   created_at: string;
 }
 

@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
+  Avatar,
   Badge,
   Button,
   Card,
@@ -10,6 +11,7 @@ import {
   Field,
   Input,
   PageHeader,
+  Textarea,
   ThemeToggle,
   useToast,
 } from '@mtdd/ui';
@@ -22,6 +24,10 @@ export function SettingsPage() {
   const toast = useToast();
 
   const [name, setName] = useState(user?.name || '');
+  const [phone, setPhone] = useState(user?.phone || '');
+  const [company, setCompany] = useState(user?.company || '');
+  const [position, setPosition] = useState(user?.position || '');
+  const [bio, setBio] = useState(user?.bio || '');
   const [savingProfile, setSavingProfile] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -29,6 +35,16 @@ export function SettingsPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPasswords, setShowPasswords] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
+
+  useEffect(() => {
+    if (user) {
+      setName(user.name || '');
+      setPhone(user.phone || '');
+      setCompany(user.company || '');
+      setPosition(user.position || '');
+      setBio(user.bio || '');
+    }
+  }, [user]);
 
   async function handleSaveProfile(e: FormEvent) {
     e.preventDefault();
@@ -39,9 +55,15 @@ export function SettingsPage() {
     }
     setSavingProfile(true);
     try {
-      const res = await updateMeApi({ name: trimmed });
+      const res = await updateMeApi({
+        name: trimmed,
+        phone: phone.trim(),
+        company: company.trim(),
+        position: position.trim(),
+        bio: bio.trim(),
+      });
       updateUser(res.user);
-      toast.success('Đã cập nhật hồ sơ', 'Tên hiển thị mới đã được lưu.');
+      toast.success('Đã cập nhật hồ sơ', 'Thông tin cá nhân của bạn đã được lưu.');
     } catch (err) {
       toast.error('Lỗi cập nhật', err instanceof Error ? err.message : 'Thất bại');
     } finally {
@@ -76,47 +98,114 @@ export function SettingsPage() {
     }
   }
 
+  const joinedDate = user?.created_at
+    ? new Date(user.created_at).toLocaleDateString('vi-VN')
+    : '—';
+
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-6 max-w-4xl">
       <PageHeader
-        title="Cài đặt tài khoản"
-        description="Quản lý thông tin cá nhân, mật khẩu đăng nhập và giao diện hiển thị của bạn."
+        title="Hồ sơ & Cài đặt tài khoản"
+        description="Xem thông tin chi tiết tài khoản, cập nhật hồ sơ cá nhân, mật khẩu và giao diện."
       />
 
+      {/* Tổng quan Profile */}
+      <Card>
+        <CardContent className="pt-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <Avatar name={user?.name || user?.email || 'U'} size="lg" />
+            <div className="space-y-1">
+              <div className="text-lg font-semibold">{user?.name}</div>
+              <div className="text-sm opacity-75">{user?.email}</div>
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                {user && (
+                  <Badge tone={user.role === 'super' ? 'primary' : user.role === 'admin' ? 'info' : 'slate'}>
+                    Quyền: {user.role.toUpperCase()}
+                  </Badge>
+                )}
+                <Badge tone={user?.is_active ? 'success' : 'danger'}>
+                  {user?.is_active ? 'Đang hoạt động' : 'Đã khóa'}
+                </Badge>
+                {user?.is_premium && <Badge tone="warning">Premium</Badge>}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4 text-xs border-l pl-4 border-zinc-200 dark:border-zinc-800">
+            <div>
+              <div className="opacity-60">Ngày tham gia</div>
+              <div className="font-semibold text-sm mt-0.5">{joinedDate}</div>
+            </div>
+            <div>
+              <div className="opacity-60">Đơn vị / Chức vụ</div>
+              <div className="font-semibold text-sm mt-0.5">
+                {[user?.position, user?.company].filter(Boolean).join(' · ') || 'Chưa cập nhật'}
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Form Hồ sơ chi tiết */}
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div>
-              <CardTitle>Thông tin cá nhân</CardTitle>
-              <CardDescription>Cập nhật tên hiển thị trên hệ thống</CardDescription>
-            </div>
-            {user && (
-              <Badge tone={user.role === 'super' ? 'primary' : user.role === 'admin' ? 'info' : 'slate'}>
-                Quyền: {user.role.toUpperCase()}
-              </Badge>
-            )}
-          </div>
+          <CardTitle>Thông tin cá nhân chi tiết</CardTitle>
+          <CardDescription>Cập nhật thông tin liên hệ và công tác của bạn</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSaveProfile} className="space-y-4">
-            <Field label="Email đăng nhập">
-              <Input value={user?.email || ''} disabled />
-            </Field>
-            <Field label="Tên hiển thị" required>
-              <Input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Nhập tên của bạn"
-                required
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="Email đăng nhập">
+                <Input value={user?.email || ''} disabled />
+              </Field>
+              <Field label="Tên hiển thị" required>
+                <Input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Nhập họ và tên"
+                  required
+                />
+              </Field>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <Field label="Số điện thoại">
+                <Input
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="vd: 0912 345 678"
+                />
+              </Field>
+              <Field label="Công ty / Tổ chức">
+                <Input
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value)}
+                  placeholder="vd: Công ty Luật Alpha"
+                />
+              </Field>
+              <Field label="Chức vụ">
+                <Input
+                  value={position}
+                  onChange={(e) => setPosition(e.target.value)}
+                  placeholder="vd: Chuyên viên pháp chế"
+                />
+              </Field>
+            </div>
+            <Field label="Giới thiệu / Ghi chú cá nhân">
+              <Textarea
+                rows={3}
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                placeholder="Lĩnh vực phụ trách hoặc ghi chú ngắn..."
               />
             </Field>
             <Button type="submit" loading={savingProfile}>
-              Lưu thông tin
+              Lưu hồ sơ
             </Button>
           </form>
         </CardContent>
       </Card>
 
+      {/* Đổi mật khẩu */}
       <Card>
         <CardHeader>
           <div className="flex items-center justify-between gap-3">
@@ -171,6 +260,7 @@ export function SettingsPage() {
         </CardContent>
       </Card>
 
+      {/* Giao diện */}
       <Card>
         <CardHeader>
           <CardTitle>Giao diện hiển thị</CardTitle>

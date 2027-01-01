@@ -48,6 +48,10 @@ router.get('/me', requireAuth, (req, res) => {
 
 const updateMeSchema = z.object({
   name: z.string().min(2).max(100).optional(),
+  phone: z.string().max(30).optional(),
+  company: z.string().max(150).optional(),
+  position: z.string().max(100).optional(),
+  bio: z.string().max(500).optional(),
   current_password: z.string().min(1).optional(),
   new_password: z.string().min(6).max(100).optional(),
 });
