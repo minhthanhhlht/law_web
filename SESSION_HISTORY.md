@@ -1036,3 +1036,19 @@
 - `node --check` cho `documentService.js` & `adminRoutes.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.79s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 58 — 2027-01-01 20:42 (Căn thẳng hàng các ô Trạng thái / Ngày ban hành / Ngày có hiệu lực trên form Nạp Kho Luật)
+
+### 1. Mục tiêu phiên
+- Khắc phục lỗi nhãn `Ngày ban hành (tự lấy từ file nếu trống)` bị xuống 2 dòng làm ô chọn ngày bị tụt lệch so với 2 cột bên cạnh.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Frontend:**
+  - Sửa [`AdminDashboardPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/AdminDashboardPage.tsx): Rút gọn label về 1 dòng (`Ngày ban hành`, `Ngày có hiệu lực`) và chuyển phần chú thích xuống `hint="Tự trích xuất nếu để trống"` để cả 3 ô thẳng hàng nhau.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 22.00s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

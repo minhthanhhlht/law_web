@@ -712,7 +712,7 @@ export function AdminDashboardPage() {
                     />
                   </Field>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-start">
                   <Field label="Trạng thái hiệu lực">
                     <Select
                       value={lawStatus}
@@ -724,14 +724,14 @@ export function AdminDashboardPage() {
                       ]}
                     />
                   </Field>
-                  <Field label="Ngày ban hành (tự lấy từ file nếu trống)">
+                  <Field label="Ngày ban hành" hint="Tự trích xuất nếu để trống">
                     <Input
                       type="date"
                       value={lawIssuedOn}
                       onChange={(e) => setLawIssuedOn(e.target.value)}
                     />
                   </Field>
-                  <Field label="Ngày có hiệu lực (tự lấy nếu trống)">
+                  <Field label="Ngày có hiệu lực" hint="Tự trích xuất nếu để trống">
                     <Input
                       type="date"
                       value={lawEffectiveFrom}
