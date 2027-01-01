@@ -306,7 +306,7 @@ export function ChatPage() {
   }
 
   return (
-    <div className="space-y-4 max-w-5xl mx-auto">
+    <div className="h-[calc(100vh-112px)] min-h-[520px] flex flex-col gap-3 max-w-5xl mx-auto">
       <PageHeader
         title="Hỏi đáp Pháp lý AI"
         description="Tư vấn pháp luật Việt Nam có đối chiếu Kho Luật thực tế và trích dẫn điều khoản trực tiếp."
@@ -357,9 +357,9 @@ export function ChatPage() {
       </Card>
 
       {/* Khung hội thoại */}
-      <Card>
-        <CardContent className="pt-4 space-y-4">
-          <div ref={chatScrollRef} className="min-h-[360px] max-h-[55vh] overflow-y-auto space-y-3 pr-1">
+      <Card className="flex-1 min-h-0 flex flex-col">
+        <CardContent className="pt-4 flex-1 min-h-0 flex flex-col gap-3">
+          <div ref={chatScrollRef} className="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1">
             {messages.length === 0 ? (
               <EmptyState
                 title="Đặt câu hỏi pháp lý bất kỳ"

@@ -1440,3 +1440,19 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 16.17s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 79 — 2027-01-01 22:48 (Khắc phục thanh cuộn ngoài của trang Hỏi đáp Pháp lý khi có trích dẫn/RAG log)
+
+### 1. Mục tiêu phiên
+- Loại bỏ thanh cuộn dọc ngoài cùng của trình duyệt khi cuộc trò chuyện có hiển thị thêm **Căn cứ được trích dẫn** hoặc **Cách tìm căn cứ pháp lý** (`RagLogPanel`), giữ nguyên 1 thanh cuộn duy nhất bên trong khung hội thoại.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Frontend:**
+  - Sửa [`ChatPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ChatPage.tsx): Chuyển container trang sang `h-[calc(100vh-112px)] min-h-[520px] flex flex-col gap-3` và khung chat sang `flex-1 min-h-0 overflow-y-auto` để tự co giãn vừa khít viewport dù có thêm badge trích dẫn ở dưới.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.08s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
