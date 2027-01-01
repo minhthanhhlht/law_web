@@ -79,6 +79,16 @@ export function shareReviewApi(
   return apiRequest(`/api/review/share/${conversationId}`, { method: 'POST' });
 }
 
+export function toggleReviewPinApi(
+  conversationId: string,
+  isPinned?: boolean
+): Promise<{ item: HistoryItem }> {
+  return apiRequest(`/api/review/${conversationId}/pin`, {
+    method: 'PATCH',
+    body: JSON.stringify({ is_pinned: isPinned }),
+  });
+}
+
 export function getSharedReviewApi(shareId: string): Promise<{
   session: ReviewSession;
   findings: FindingItem[];

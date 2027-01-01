@@ -5,6 +5,7 @@ import {
   getChatConversation,
   listChatConversations,
   streamLegalChat,
+  toggleChatConversationPin,
 } from '../services/aiChatService.js';
 import { stopStreamById } from '../services/aiReviewService.js';
 import { streamMultiAiDebate } from '../services/aiDebateService.js';
@@ -61,6 +62,25 @@ router.get('/:id', optionalAuth, async (req, res, next) => {
       return res.status(404).json({ error: 'Conversation not found' });
     }
     res.json(data);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/:id/pin', optionalAuth, async (req, res, next) => {
+  try {
+    const anonymousId = String(req.body?.anonymous_id || req.query.anonymous_id || '').trim() || null;
+    const isPinned = typeof req.body?.is_pinned === 'boolean' ? req.body.is_pinned : undefined;
+    const item = await toggleChatConversationPin({
+      user: req.user,
+      anonymousId,
+      conversationId: req.params.id,
+      isPinned,
+    });
+    if (!item) {
+      return res.status(404).json({ error: 'Conversation not found' });
+    }
+    res.json({ item });
   } catch (err) {
     next(err);
   }

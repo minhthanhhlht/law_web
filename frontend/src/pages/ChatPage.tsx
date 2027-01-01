@@ -15,12 +15,14 @@ import {
   Switch,
   useToast,
 } from '@mtdd/ui';
+import { Pin } from 'lucide-react';
 import {
   getChatConversationApi,
   getOrCreateAnonymousId,
   listChatHistoryApi,
   resolveCitationsApi,
   streamLegalChatApi,
+  toggleChatPinApi,
   type ChatConversationSummary,
   type ChatMessageItem,
   type CitationItem,
@@ -436,15 +438,45 @@ export function ChatPage() {
             <EmptyState title="Chưa có lịch sử" description="Bạn chưa đặt câu hỏi nào." />
           ) : (
             history.map((item) => (
-              <button
+              <div
                 key={item.id}
-                type="button"
-                onClick={() => handleLoadConversation(item.id)}
-                className="w-full text-left rounded-lg border p-3 hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer flex items-center justify-between gap-2"
+                className="rounded-lg border border-zinc-200/80 dark:border-zinc-800 p-3 hover:bg-black/5 dark:hover:bg-white/5 flex items-center justify-between gap-2"
               >
-                <span className="text-sm font-medium truncate">{item.title}</span>
-                <Badge tone="slate">{item.answer_mode}</Badge>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => handleLoadConversation(item.id)}
+                  className="flex-1 min-w-0 text-left cursor-pointer flex items-center gap-2"
+                >
+                  {item.is_pinned && <Pin className="h-3.5 w-3.5 text-amber-500 shrink-0 fill-amber-500" />}
+                  <span className="text-sm font-medium truncate">{item.title}</span>
+                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Badge tone="slate">{item.answer_mode}</Badge>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    title={item.is_pinned ? 'Bỏ ghim cuộc trò chuyện' : 'Ghim cuộc trò chuyện'}
+                    onClick={async () => {
+                      try {
+                        const anonId = anonymousId || (await getOrCreateAnonymousId());
+                        const res = await toggleChatPinApi(item.id, anonId, !item.is_pinned);
+                        setHistory((prev) => {
+                          const updated = prev.map((x) => (x.id === item.id ? { ...x, is_pinned: res.item.is_pinned } : x));
+                          return [...updated].sort((a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)));
+                        });
+                      } catch (err) {
+                        toast.error('Lỗi ghim', err instanceof Error ? err.message : 'Thất bại');
+                      }
+                    }}
+                  >
+                    <Pin
+                      className={`h-4 w-4 ${
+                        item.is_pinned ? 'text-amber-500 fill-amber-500' : 'text-zinc-400'
+                      }`}
+                    />
+                  </Button>
+                </div>
+              </div>
             ))
           )}
         </div>

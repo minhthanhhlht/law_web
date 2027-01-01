@@ -261,10 +261,10 @@ router.get('/history', requireAuth, async (req, res, next) => {
     params.push(limit, skip);
 
     const result = await query(
-      `SELECT id, title, original_filename, quality, summary, created_at, updated_at
+      `SELECT id, title, original_filename, quality, summary, is_pinned, created_at, updated_at
        FROM review_sessions
        WHERE user_id = $1 ${searchClause}
-       ORDER BY created_at DESC
+       ORDER BY is_pinned DESC, created_at DESC
        LIMIT $${params.length - 1} OFFSET $${params.length}`,
       params
     );
@@ -344,6 +344,34 @@ router.delete('/:conversationId', requireAuth, async (req, res, next) => {
     }
 
     return res.json({ ok: true, id: conversationId });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/:conversationId/pin', requireAuth, async (req, res, next) => {
+  try {
+    const { conversationId } = req.params;
+    const sessionRes = await query(
+      'SELECT id, user_id, is_pinned FROM review_sessions WHERE id = $1',
+      [conversationId]
+    );
+    if (sessionRes.rowCount === 0) {
+      return res.status(404).json({ error: 'Session not found' });
+    }
+    const session = sessionRes.rows[0];
+    if (session.user_id !== req.user.id && !isAdminRole(req.user.role)) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+    const nextPinned = typeof req.body?.is_pinned === 'boolean' ? req.body.is_pinned : !session.is_pinned;
+    const updated = await query(
+      `UPDATE review_sessions
+       SET is_pinned = $1
+       WHERE id = $2
+       RETURNING id, title, original_filename, quality, summary, is_pinned, created_at, updated_at`,
+      [nextPinned, conversationId]
+    );
+    return res.json({ item: updated.rows[0] });
   } catch (err) {
     next(err);
   }

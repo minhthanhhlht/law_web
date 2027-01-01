@@ -16,6 +16,7 @@ export interface ChatConversationSummary {
   title: string;
   answer_mode: 'fast' | 'auto' | 'detailed';
   quality: 'basic' | 'advanced';
+  is_pinned?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -51,6 +52,17 @@ export function getChatConversationApi(
   anonymousId: string
 ): Promise<{ conversation: ChatConversationSummary; messages: ChatMessageItem[] }> {
   return apiRequest(`/api/chat/${id}?anonymous_id=${encodeURIComponent(anonymousId)}`);
+}
+
+export function toggleChatPinApi(
+  id: string,
+  anonymousId: string,
+  isPinned?: boolean
+): Promise<{ item: ChatConversationSummary }> {
+  return apiRequest(`/api/chat/${id}/pin`, {
+    method: 'PATCH',
+    body: JSON.stringify({ anonymous_id: anonymousId, is_pinned: isPinned }),
+  });
 }
 
 export function resolveCitationsApi(texts: string[]): Promise<{ items: CitationItem[] }> {

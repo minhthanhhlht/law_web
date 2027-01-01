@@ -21,10 +21,10 @@ function initSseHeaders(res) {
 export async function listChatConversations({ user, anonymousId }) {
   if (user?.id) {
     const res = await query(
-      `SELECT id, title, answer_mode, quality, created_at, updated_at
+      `SELECT id, title, answer_mode, quality, is_pinned, created_at, updated_at
        FROM chat_conversations
        WHERE user_id = $1
-       ORDER BY updated_at DESC
+       ORDER BY is_pinned DESC, updated_at DESC
        LIMIT 30`,
       [user.id]
     );
@@ -32,16 +32,39 @@ export async function listChatConversations({ user, anonymousId }) {
   }
   if (anonymousId) {
     const res = await query(
-      `SELECT id, title, answer_mode, quality, created_at, updated_at
+      `SELECT id, title, answer_mode, quality, is_pinned, created_at, updated_at
        FROM chat_conversations
        WHERE anonymous_id = $1
-       ORDER BY updated_at DESC
+       ORDER BY is_pinned DESC, updated_at DESC
        LIMIT 30`,
       [anonymousId]
     );
     return res.rows;
   }
   return [];
+}
+
+export async function toggleChatConversationPin({ user, anonymousId, conversationId, isPinned }) {
+  const convRes = await query('SELECT id, user_id, anonymous_id, is_pinned FROM chat_conversations WHERE id = $1', [conversationId]);
+  if (convRes.rowCount === 0) return null;
+  const conv = convRes.rows[0];
+  const isOwner =
+    (user?.id && conv.user_id === user.id) ||
+    (anonymousId && conv.anonymous_id === anonymousId);
+  if (!isOwner) {
+    const err = new Error('Access denied');
+    err.status = 403;
+    throw err;
+  }
+  const nextPinned = typeof isPinned === 'boolean' ? isPinned : !conv.is_pinned;
+  const updated = await query(
+    `UPDATE chat_conversations
+     SET is_pinned = $1
+     WHERE id = $2
+     RETURNING id, title, answer_mode, quality, is_pinned, created_at, updated_at`,
+    [nextPinned, conversationId]
+  );
+  return updated.rows[0];
 }
 
 export async function getChatConversation({ user, anonymousId, conversationId }) {

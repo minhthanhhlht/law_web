@@ -80,5 +80,6 @@ export interface HistoryItem {
   original_filename: string;
   quality: 'basic' | 'advanced';
   summary?: string;
+  is_pinned?: boolean;
   created_at: string;
 }

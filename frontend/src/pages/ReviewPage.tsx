@@ -3,6 +3,7 @@ import {
   Clock,
   Download,
   Loader2,
+  Pin,
   Plus,
   Send,
   Share2,
@@ -34,6 +35,7 @@ import {
   stopChatStreamApi,
   streamReviewChat,
   streamReviewGenerate,
+  toggleReviewPinApi,
 } from '../api/reviewApi';
 import { ExpiredLawBanner } from '../components/ExpiredLawBanner';
 import { FindingCard } from '../components/FindingCard';
@@ -828,11 +830,40 @@ export function ReviewPage() {
                     onClick={() => handleLoadSession(item.id)}
                     className="flex-1 min-w-0 text-left cursor-pointer"
                   >
-                    <div className="font-medium text-sm truncate">{item.title}</div>
+                    <div className="font-medium text-sm truncate flex items-center gap-1.5">
+                      {item.is_pinned && <Pin className="h-3.5 w-3.5 text-amber-500 shrink-0 fill-amber-500" />}
+                      <span className="truncate">{item.title}</span>
+                    </div>
                     <div className="text-xs opacity-60 truncate">{item.original_filename}</div>
                   </button>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1 shrink-0">
                     <Badge tone="slate">{item.quality}</Badge>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      title={item.is_pinned ? 'Bỏ ghim phiên' : 'Ghim phiên lên đầu'}
+                      onClick={async () => {
+                        try {
+                          const res = await toggleReviewPinApi(item.id, !item.is_pinned);
+                          setHistory((prev) => {
+                            const updated = prev.map((x) =>
+                              x.id === item.id ? { ...x, is_pinned: res.item.is_pinned } : x
+                            );
+                            return [...updated].sort(
+                              (a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned))
+                            );
+                          });
+                        } catch (err) {
+                          toast.error('Lỗi ghim', err instanceof Error ? err.message : 'Thất bại');
+                        }
+                      }}
+                    >
+                      <Pin
+                        className={`h-4 w-4 ${
+                          item.is_pinned ? 'text-amber-500 fill-amber-500' : 'text-zinc-400'
+                        }`}
+                      />
+                    </Button>
                     <Button
                       size="icon"
                       variant="ghost"

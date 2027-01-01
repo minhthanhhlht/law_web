@@ -1346,3 +1346,27 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.58s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 74 — 2027-01-01 22:24 (Thêm nút Ghim cuộc trò chuyện & phiên rà soát trong Lịch sử)
+
+### 1. Mục tiêu phiên
+- Cho phép ghim / bỏ ghim các cuộc trò chuyện trong Lịch sử Hỏi đáp Pháp lý và các phiên rà soát trong Lịch sử Rà soát Hợp đồng để luôn nổi lên đầu danh sách.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Database:**
+  - Tạo mới [`007_add_is_pinned_history.sql`](file:///d:/LAW_WEB/backend/migrations/007_add_is_pinned_history.sql): Thêm cột `is_pinned` vào `chat_conversations` và `review_sessions`; đã chạy `npm run db:migrate`.
+- **Backend:**
+  - Sửa [`aiChatService.js`](file:///d:/LAW_WEB/backend/src/services/aiChatService.js) & [`chatRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/chatRoutes.js): Thêm `toggleChatConversationPin`, `PATCH /api/chat/:id/pin`, sắp xếp `is_pinned DESC, updated_at DESC`.
+  - Sửa [`reviewRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/reviewRoutes.js): Thêm `PATCH /api/review/:conversationId/pin`, sắp xếp `is_pinned DESC, created_at DESC`.
+- **Frontend:**
+  - Sửa [`review.ts`](file:///d:/LAW_WEB/frontend/src/types/review.ts), [`chatApi.ts`](file:///d:/LAW_WEB/frontend/src/api/chatApi.ts), [`reviewApi.ts`](file:///d:/LAW_WEB/frontend/src/api/reviewApi.ts): Bổ sung `is_pinned`, `toggleChatPinApi`, `toggleReviewPinApi`.
+  - Sửa [`ChatPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ChatPage.tsx) & [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx): Thêm nút Ghim (`Pin`) trong Drawer Lịch sử và đưa mục đã ghim lên đầu danh sách.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm --prefix backend run db:migrate` → `[Migrate] Applied 007_add_is_pinned_history.sql`.
+- `node --check` cho `aiChatService.js`, `chatRoutes.js`, `reviewRoutes.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.86s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
