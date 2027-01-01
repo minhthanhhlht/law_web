@@ -78,8 +78,8 @@ export function AdminDashboardPage() {
   const [lawRef, setLawRef] = useState('');
   const [lawNumber, setLawNumber] = useState('');
   const [lawTitle, setLawTitle] = useState('');
-  const [lawType, setLawType] = useState('Luật');
-  const [lawAgency, setLawAgency] = useState('Quốc hội');
+  const [lawType, setLawType] = useState('');
+  const [lawAgency, setLawAgency] = useState('');
   const [lawStatus, setLawStatus] = useState('1');
   const [lawIssuedOn, setLawIssuedOn] = useState('');
   const [lawEffectiveFrom, setLawEffectiveFrom] = useState('');
@@ -276,7 +276,7 @@ export function AdminDashboardPage() {
     setUploadingLaw(true);
     setLawProgress({ stage: 'uploading', percent: 5, message: 'Đang chuẩn bị dữ liệu nạp luật...' });
     try {
-      await uploadAdminLawApi(
+      const res = await uploadAdminLawApi(
         {
           ref: lawRef,
           number: lawNumber,
@@ -295,6 +295,8 @@ export function AdminDashboardPage() {
       setLawRef('');
       setLawNumber('');
       setLawTitle('');
+      setLawType('');
+      setLawAgency('');
       setLawIssuedOn('');
       setLawEffectiveFrom('');
       setLawReplacesNumber('');
@@ -302,7 +304,10 @@ export function AdminDashboardPage() {
       setLawContent('');
       const lawsRes = await getAdminLawsApi();
       setLaws(lawsRes.items);
-      toast.success('Đã nạp văn bản luật', 'Kho luật đã được cập nhật và đánh chỉ mục.');
+      toast.success(
+        'Đã nạp văn bản luật',
+        `${res.item.number ? `${res.item.number} — ` : ''}${res.item.title}`
+      );
     } catch (err) {
       toast.error('Lỗi nạp luật', err instanceof Error ? err.message : 'Thất bại');
     } finally {
@@ -654,45 +659,33 @@ export function AdminDashboardPage() {
               <form onSubmit={handleLawSubmit} className="space-y-3">
                 <FileUpload
                   files={lawFiles}
-                  onChange={(nextFiles) => {
-                    setLawFiles(nextFiles);
-                    if (nextFiles[0] && !lawTitle) {
-                      const base = nextFiles[0].name.replace(/\.[^.]+$/, '');
-                      setLawTitle(base);
-                      if (!lawRef) {
-                        setLawRef(base.toLowerCase().replace(/[^a-z0-9]+/g, '-'));
-                      }
-                    }
-                  }}
+                  onChange={(nextFiles) => setLawFiles(nextFiles)}
                   accept=".doc,.docx,.pdf,.txt,.html,.htm"
                   maxSizeMb={100}
                   label="Kéo thả file văn bản luật tại đây"
-                  hint="Hỗ trợ .docx, .pdf, .txt, .html (tối đa 100 MB)"
+                  hint="Hỗ trợ .docx, .pdf, .txt, .html (tối đa 100 MB) — bỏ trống các ô bên dưới để tự trích xuất"
                 />
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="Mã định danh (ref)" required>
+                  <Field label="Mã định danh (tự tạo nếu trống)">
                     <Input
-                      placeholder="vd: 59-2020-qh14"
+                      placeholder="vd: 59-2020-qh14 (tùy chọn)"
                       value={lawRef}
                       onChange={(e) => setLawRef(e.target.value)}
-                      required
                     />
                   </Field>
-                  <Field label="Số hiệu văn bản" required>
+                  <Field label="Số hiệu văn bản (tự trích xuất nếu trống)">
                     <Input
-                      placeholder="vd: 59/2020/QH14"
+                      placeholder="vd: 59/2020/QH14 (tùy chọn)"
                       value={lawNumber}
                       onChange={(e) => setLawNumber(e.target.value)}
-                      required
                     />
                   </Field>
                 </div>
-                <Field label="Tên văn bản" required>
+                <Field label="Tên văn bản (tự trích xuất nếu trống)">
                   <Input
-                    placeholder="Luật Doanh nghiệp 2020"
+                    placeholder="Tự động trích xuất từ văn bản nếu bỏ trống"
                     value={lawTitle}
                     onChange={(e) => setLawTitle(e.target.value)}
-                    required
                   />
                 </Field>
                 <div className="grid grid-cols-2 gap-3">
@@ -701,6 +694,7 @@ export function AdminDashboardPage() {
                       value={lawType}
                       onChange={setLawType}
                       options={[
+                        { value: '', label: 'Tự nhận diện từ văn bản' },
                         { value: 'Luật', label: 'Luật' },
                         { value: 'Bộ luật', label: 'Bộ luật' },
                         { value: 'Nghị định', label: 'Nghị định' },
@@ -710,11 +704,11 @@ export function AdminDashboardPage() {
                       ]}
                     />
                   </Field>
-                  <Field label="Cơ quan ban hành">
+                  <Field label="Cơ quan ban hành (tự trích xuất nếu trống)">
                     <Input
                       value={lawAgency}
                       onChange={(e) => setLawAgency(e.target.value)}
-                      placeholder="Quốc hội / Chính phủ / Bộ..."
+                      placeholder="Tự nhận diện nếu bỏ trống"
                     />
                   </Field>
                 </div>

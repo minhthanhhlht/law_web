@@ -114,21 +114,132 @@ export function extractEffectiveFromText(text) {
   return null;
 }
 
+function extractNumberFromText(text) {
+  const head = (text || '').slice(0, 3000);
+  const m1 = head.match(/Số\s*:\s*([0-9]+(?:[./-][0-9A-ZĐÂÊÔƠƯa-zđâêôơư]+)+)/i);
+  if (m1) return m1[1].trim();
+  const m2 = head.match(/\b(\d+\/\d{4}\/[A-ZĐÂÊÔƠƯ][A-ZĐÂÊÔƠƯ0-9-]+)\b/);
+  if (m2) return m2[1].trim();
+  return '';
+}
+
+function extractTypeFromText(text, number = '') {
+  const head = (text || '').slice(0, 2500);
+  const numUpper = (number || '').toUpperCase();
+  if (/^\s*BỘ\s+LUẬT\b/im.test(head)) return 'Bộ luật';
+  if (/^\s*LUẬT\b/im.test(head) || numUpper.includes('/QH')) return 'Luật';
+  if (/^\s*NGHỊ\s+ĐỊNH\b/im.test(head) || numUpper.includes('/NĐ-')) return 'Nghị định';
+  if (/^\s*THÔNG\s+TƯ\b/im.test(head) || numUpper.includes('/TT-')) return 'Thông tư';
+  if (/^\s*NGHỊ\s+QUYẾT\b/im.test(head) || numUpper.includes('/NQ-')) return 'Nghị quyết';
+  if (/^\s*QUYẾT\s+ĐỊNH\b/im.test(head) || numUpper.includes('/QĐ-')) return 'Quyết định';
+  if (/^\s*CHỈ\s+THỊ\b/im.test(head) || numUpper.includes('/CT-')) return 'Chỉ thị';
+  return 'Luật';
+}
+
+function extractAgencyFromText(text, type = '') {
+  const head = (text || '').slice(0, 1800);
+  const agencyPatterns = [
+    /ỦY\s+BAN\s+THƯỜNG\s+VỤ\s+QUỐC\s+HỘI/i,
+    /THỦ\s+TƯỚNG\s+CHÍNH\s+PHỦ/i,
+    /CHÍNH\s+PHỦ/i,
+    /QUỐC\s+HỘI/i,
+    /NGÂN\s+HÀNG\s+NHÀ\s+NƯỚC\s+VIỆT\s+NAM/i,
+    /TÒA\s+ÁN\s+NHÂN\s+DÂN\s+TỐI\s+CAO/i,
+    /VIỆN\s+KIỂM\s+SÁT\s+NHÂN\s+DÂN\s+TỐI\s+CAO/i,
+    /(BỘ\s+[A-ZĐÂÊÔƠƯÀÁẢÃẠẮẰẲẴẶẤẦẨẪẬÈÉẺẼẸẾỀỂỄỆÌÍỈĨỊÒÓỎÕỌỐỒỔỖỘỚỜỞỠỢÙÚỦŨỤỨỪỬỮỰỲÝỶỸỴ\s]{3,45})/,
+  ];
+  for (const re of agencyPatterns) {
+    const m = head.match(re);
+    if (m) {
+      return m[0].replace(/\s+/g, ' ').trim();
+    }
+  }
+  if (type === 'Luật' || type === 'Bộ luật') return 'Quốc hội';
+  if (type === 'Nghị định') return 'Chính phủ';
+  return 'Cơ quan nhà nước';
+}
+
+function extractTitleFromText(text, type = '', number = '', fallbackFileName = '') {
+  const lines = (text || '')
+    .slice(0, 3500)
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const typeIdx = lines.findIndex((l) =>
+    /^(BỘ\s+LUẬT|LUẬT|NGHỊ\s+ĐỊNH|THÔNG\s+TƯ|NGHỊ\s+QUYẾT|QUYẾT\s+ĐỊNH|CHỈ\s+THỊ)\b/i.test(l)
+  );
+  if (typeIdx !== -1) {
+    const collected = [];
+    for (let i = typeIdx; i < Math.min(lines.length, typeIdx + 5); i++) {
+      const line = lines[i];
+      if (/^(Căn\s+cứ|Chương\s+|Điều\s+1\b|Số\s*:)/i.test(line)) break;
+      collected.push(line);
+      if (collected.join(' ').length > 220) break;
+    }
+    const candidate = collected.join(' ').replace(/\s+/g, ' ').trim();
+    if (candidate.length >= 6) {
+      return number && !candidate.includes(number) ? `${candidate} (${number})` : candidate;
+    }
+  }
+
+  const baseName = (fallbackFileName || '').replace(/\.[^.]+$/, '').trim();
+  if (baseName.length >= 3) return baseName;
+  if (number) return `${type || 'Văn bản'} số ${number}`;
+  return 'Văn bản pháp luật';
+}
+
+function extractReplacesNumberFromText(text) {
+  const sample = `${(text || '').slice(0, 3000)}\n${(text || '').slice(-3500)}`;
+  const m = sample.match(
+    /(?:thay\s+thế|bãi\s+bỏ)\s+(?:toàn\s+bộ\s+)?(?:Luật|Bộ\s+luật|Nghị\s+định|Thông\s+tư|Quyết\s+định|Nghị\s+quyết)?\s*(?:số\s*)?(\d+\/\d{4}\/[A-ZĐÂÊÔƠƯ][A-ZĐÂÊÔƠƯ0-9-]+)/i
+  );
+  return m ? m[1].trim() : null;
+}
+
+export function extractLawMetadataFromText(text, fallbackFileName = '') {
+  const number = extractNumberFromText(text);
+  const type = extractTypeFromText(text, number);
+  const agency = extractAgencyFromText(text, type);
+  const title = extractTitleFromText(text, type, number, fallbackFileName);
+  const issued_on = extractIssuedOnFromText(text);
+  const effective_from = extractEffectiveFromText(text);
+  const replaces_number = extractReplacesNumberFromText(text);
+  const rawSlug = (number || title || fallbackFileName || `law-${Date.now()}`)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+  const ref = rawSlug || `law-${Date.now()}`;
+
+  return { ref, number, type, agency, title, issued_on, effective_from, replaces_number };
+}
+
 export async function ingestLawDocument({
-  ref,
-  number,
-  title,
-  type = 'Luật',
-  agency = 'Quốc hội',
+  ref = '',
+  number = '',
+  title = '',
+  type = '',
+  agency = '',
   eff_status = 1,
   issued_on = null,
   effective_from = null,
   replaces_number = null,
+  original_filename = '',
   content_text,
   onProgress,
 }) {
-  const resolvedIssuedOn = (issued_on || '').trim() || extractIssuedOnFromText(content_text);
-  const resolvedEffectiveFrom = (effective_from || '').trim() || extractEffectiveFromText(content_text);
+  const extracted = extractLawMetadataFromText(content_text, original_filename);
+  const resolvedRef = (ref || '').trim() || extracted.ref;
+  const resolvedNumber = (number || '').trim() || extracted.number || resolvedRef.toUpperCase();
+  const resolvedType = (type || '').trim() || extracted.type;
+  const resolvedAgency = (agency || '').trim() || extracted.agency;
+  const resolvedTitle = (title || '').trim() || extracted.title;
+  const resolvedIssuedOn = (issued_on || '').trim() || extracted.issued_on;
+  const resolvedEffectiveFrom = (effective_from || '').trim() || extracted.effective_from;
+  const resolvedReplaces = (replaces_number || '').trim() || extracted.replaces_number;
 
   const client = await pool.connect();
   try {
@@ -150,11 +261,11 @@ export async function ingestLawDocument({
            updated_at = NOW()
        RETURNING *`,
       [
-        ref.trim(),
-        number.trim(),
-        title.trim(),
-        type,
-        agency,
+        resolvedRef,
+        resolvedNumber,
+        resolvedTitle,
+        resolvedType,
+        resolvedAgency,
         eff_status,
         resolvedIssuedOn || null,
         resolvedEffectiveFrom || null,
@@ -195,10 +306,10 @@ export async function ingestLawDocument({
       }
     }
 
-    if (replaces_number && replaces_number.trim()) {
+    if (resolvedReplaces) {
       const targetRes = await client.query(
         'SELECT id FROM law_documents WHERE number = $1 LIMIT 1',
-        [replaces_number.trim()]
+        [resolvedReplaces]
       );
       if (targetRes.rowCount > 0) {
         const targetId = targetRes.rows[0].id;

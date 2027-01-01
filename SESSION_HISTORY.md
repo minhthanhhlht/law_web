@@ -943,3 +943,23 @@
 - `node --check` cho `lawRagService.js`, `lawSyncService.js`, `adminRoutes.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 15.86s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 53 — 2027-01-01 20:14 (Tự động trích xuất toàn bộ metadata văn bản khi upload nếu bỏ trống)
+
+### 1. Mục tiêu phiên
+- Cho phép Admin chỉ cần kéo thả file hoặc dán nội dung văn bản luật (không bắt buộc nhập tay `ref`, số hiệu, tên văn bản, loại, cơ quan ban hành, ngày ban hành, ngày hiệu lực, văn bản thay thế); hệ thống tự động trích xuất toàn bộ thông tin từ nội dung văn bản.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`lawRagService.js`](file:///d:/LAW_WEB/backend/src/services/lawRagService.js): Thêm `extractLawMetadataFromText` (`extractNumberFromText`, `extractTypeFromText`, `extractAgencyFromText`, `extractTitleFromText`, `extractReplacesNumberFromText`, `extractIssuedOnFromText`, `extractEffectiveFromText`) và tích hợp vào `ingestLawDocument` khi các trường đầu vào bỏ trống.
+  - Sửa [`adminRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/adminRoutes.js): Bỏ bắt buộc `min(2)` cho `ref`, `number`, `title`, `type`, `agency` trong `lawUploadSchema`; truyền `original_filename` vào `ingestLawDocument`.
+- **Frontend:**
+  - Sửa [`AdminDashboardPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/AdminDashboardPage.tsx): Bỏ `required` trên các ô `ref`, `number`, `title`, mặc định `lawType` là `""` (*Tự nhận diện từ văn bản*) và `lawAgency` là `""`, hiển thị số hiệu & tên văn bản vừa trích xuất được trong thông báo thành công.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check` cho `lawRagService.js` & `adminRoutes.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 17.48s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health`, test `extractLawMetadataFromText` và push lên `origin/main`.

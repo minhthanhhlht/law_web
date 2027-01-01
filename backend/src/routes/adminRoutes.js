@@ -48,11 +48,11 @@ const userPatchSchema = z.object({
 });
 
 const lawUploadSchema = z.object({
-  ref: z.string().min(2),
-  number: z.string().min(2),
-  title: z.string().min(2),
-  type: z.string().optional().default('Luật'),
-  agency: z.string().optional().default('Quốc hội'),
+  ref: z.string().optional().default(''),
+  number: z.string().optional().default(''),
+  title: z.string().optional().default(''),
+  type: z.string().optional().default(''),
+  agency: z.string().optional().default(''),
   eff_status: z.coerce.number().int().min(0).max(2).optional().default(1),
   issued_on: z.string().optional().nullable(),
   effective_from: z.string().optional().nullable(),
@@ -181,6 +181,7 @@ router.post('/laws/upload', uploadLawFile.single('file'), async (req, res, next)
     }
 
     let contentText = (parsed.data.content_text || '').trim();
+    const originalFilename = req.file?.originalname || '';
     if (req.file) {
       const ext = path.extname(req.file.originalname).toLowerCase();
       sendEvent({ stage: 'extracting', percent: 35, message: `Đang đọc nội dung file (${ext || 'text'})...` });
@@ -231,6 +232,7 @@ router.post('/laws/upload', uploadLawFile.single('file'), async (req, res, next)
 
     const doc = await ingestLawDocument({
       ...parsed.data,
+      original_filename: originalFilename,
       content_text: contentText,
       onProgress: (info) => sendEvent(info),
     });
