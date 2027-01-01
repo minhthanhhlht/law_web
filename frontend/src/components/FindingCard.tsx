@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -98,52 +98,41 @@ export function FindingCard({
         }
       }}
     >
-      <CardHeader className={!expanded ? 'pb-3' : undefined}>
-        <div className="flex items-start justify-between gap-2">
-          <div className="space-y-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <Badge tone={tone}>{finding.muc_do}</Badge>
-              {finding.bo_phan && (
-                <span className="text-xs font-medium opacity-70">{finding.bo_phan}</span>
+      <CardHeader className={!expanded ? 'py-3 px-4' : 'px-4 pt-3.5 pb-2'}>
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <span className="text-zinc-500 shrink-0">
+              {expanded ? (
+                <ChevronDown className="h-4 w-4" />
+              ) : (
+                <ChevronRight className="h-4 w-4" />
               )}
-              {!expanded && finding.de_xuat_sua?.length > 0 && (
-                <span className="text-[11px] opacity-55">
-                  · {finding.de_xuat_sua.length} đề xuất sửa
-                </span>
+            </span>
+            <div className="min-w-0">
+              <CardTitle className="text-sm font-semibold leading-snug">
+                {finding.tieu_de}
+              </CardTitle>
+              {finding.bo_phan && (
+                <div className="text-xs opacity-60 truncate mt-0.5">{finding.bo_phan}</div>
               )}
             </div>
-            <CardTitle className="text-base leading-snug">{finding.tieu_de}</CardTitle>
           </div>
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Badge tone={tone}>{finding.muc_do}</Badge>
             {(finding.location?.length > 0 || defaultText) && onLocate && (
               <Button
                 size="sm"
                 variant="soft"
-                className="rounded-full"
+                className="rounded-full text-xs h-7 px-2.5"
                 onClick={(e) => {
                   e.stopPropagation();
                   setExpanded(true);
                   onLocate(finding);
                 }}
               >
-                Xem vị trí (Tr.{defaultPage})
+                Tr.{defaultPage}
               </Button>
             )}
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label={expanded ? 'Thu gọn' : 'Mở rộng'}
-              onClick={(e) => {
-                e.stopPropagation();
-                setExpanded((prev) => !prev);
-              }}
-            >
-              {expanded ? (
-                <ChevronUp className="h-4 w-4" />
-              ) : (
-                <ChevronDown className="h-4 w-4" />
-              )}
-            </Button>
           </div>
         </div>
       </CardHeader>

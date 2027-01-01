@@ -1,22 +1,25 @@
-import { useEffect, useRef, useState } from 'react';
-import { Loader2, Square, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import {
+  Clock,
+  Download,
+  Loader2,
+  Plus,
+  Send,
+  Share2,
+  Square,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import {
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
+  ChatMessage,
   ConfirmDialog,
   CopyButton,
   Dialog,
   Drawer,
   EmptyState,
-  FileUpload,
-  PageHeader,
   SearchInput,
-  Tabs,
   useToast,
 } from '@mtdd/ui';
 import {
@@ -36,7 +39,6 @@ import { FindingCard } from '../components/FindingCard';
 import { PdfHighlightViewer, type ActiveHighlight } from '../components/PdfHighlightViewer';
 import { PreAnalysisModal } from '../components/PreAnalysisModal';
 import { RagLogPanel } from '../components/RagLogPanel';
-import { ReviewChatPanel } from '../components/ReviewChatPanel';
 import type {
   FindingItem,
   HistoryItem,
@@ -48,9 +50,10 @@ import type {
 
 export function ReviewPage() {
   const toast = useToast();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [files, setFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [preModalOpen, setPreModalOpen] = useState(false);
 
   const [session, setSession] = useState<ReviewSession | null>(null);
@@ -63,7 +66,9 @@ export function ReviewPage() {
   const [chatting, setChatting] = useState(false);
   const [exporting, setExporting] = useState(false);
 
-  const [leftTab, setLeftTab] = useState('findings');
+  const [chatInput, setChatInput] = useState('');
+  const [chatQuality, setChatQuality] = useState<'basic' | 'advanced'>('basic');
+
   const [showSafe, setShowSafe] = useState(false);
   const [activeFindingIdx, setActiveFindingIdx] = useState<number | null>(null);
   const [activeHighlight, setActiveHighlight] = useState<ActiveHighlight | null>(null);
@@ -93,11 +98,20 @@ export function ReviewPage() {
     refreshHistory();
   }, []);
 
-  async function handleUpload() {
-    if (files.length === 0) return;
+  async function processSelectedFile(file: File) {
+    const ext = file.name.split('.').pop()?.toLowerCase() || '';
+    if (!['doc', 'docx', 'pdf'].includes(ext)) {
+      toast.error('Định dạng không hỗ trợ', 'Chỉ hỗ trợ file .doc, .docx, .pdf');
+      return;
+    }
+    if (file.size > 100 * 1024 * 1024) {
+      toast.error('File quá lớn', 'Dung lượng tối đa là 100 MB');
+      return;
+    }
+
     setUploading(true);
     try {
-      const res = await processDocumentApi(files[0], 'basic');
+      const res = await processDocumentApi(file, 'basic');
       setSession({
         id: res.id,
         title: res.title,
@@ -113,7 +127,6 @@ export function ReviewPage() {
       setRagSteps([]);
       setActiveHighlight(null);
       setActiveFindingIdx(null);
-      setFiles([]);
       setPreModalOpen(true);
       refreshHistory();
     } catch (err) {
@@ -123,6 +136,19 @@ export function ReviewPage() {
     }
   }
 
+  function handleFileInputChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (file) processSelectedFile(file);
+    e.target.value = '';
+  }
+
+  function handleDrop(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) processSelectedFile(file);
+  }
+
   async function handleStartReview(options: {
     prompt: string;
     quality: 'basic' | 'advanced';
@@ -130,6 +156,7 @@ export function ReviewPage() {
   }) {
     if (!session) return;
     setPreModalOpen(false);
+    setChatQuality(options.quality);
     setReviewing(true);
     setFindings([]);
     setRagSteps([]);
@@ -155,8 +182,7 @@ export function ReviewPage() {
           onRagLog: (steps) => setRagSteps(steps),
           onSummary: (summary) =>
             setSession((prev) => (prev ? { ...prev, summary } : prev)),
-          onFinding: (item) =>
-            setFindings((prev) => [...prev, item]),
+          onFinding: (item) => setFindings((prev) => [...prev, item]),
           onFinal: ({ summary }) => {
             setSession((prev) => (prev ? { ...prev, summary } : prev));
             setReasoningText('');
@@ -186,8 +212,10 @@ export function ReviewPage() {
     setChatting(false);
   }
 
-  async function handleSendChat(prompt: string) {
-    if (!session) return;
+  async function handleSendChat() {
+    const prompt = chatInput.trim();
+    if (!session || !prompt || chatting) return;
+    setChatInput('');
     setChatting(true);
     setMessages((prev) => [...prev, { role: 'user', content: prompt }, { role: 'assistant', content: '' }]);
 
@@ -199,7 +227,7 @@ export function ReviewPage() {
         {
           conversation_id: session.id,
           prompt,
-          quality: session.quality || 'basic',
+          quality: chatQuality,
         },
         {
           onRagLog: (_steps, streamId) => {
@@ -236,6 +264,7 @@ export function ReviewPage() {
       setSession(data.session);
       setFindings(data.findings || []);
       setMessages(data.messages || []);
+      setChatQuality(data.session.quality || 'basic');
       setActiveHighlight(null);
       setActiveFindingIdx(null);
       setRagSteps([]);
@@ -302,15 +331,19 @@ export function ReviewPage() {
   function handleLocateFinding(finding: FindingItem) {
     setActiveFindingIdx(finding.item_index);
     const loc = finding.location?.[0];
-    if (loc) {
+    const fallbackText = finding.de_xuat_sua?.[0]?.van_ban_goc || '';
+    if (loc || fallbackText) {
       setActiveHighlight({
-        page: loc.page || 1,
-        text: loc.text || '',
+        page: loc?.page || 1,
+        text: loc?.text || fallbackText,
         riskLevel: finding.muc_do,
+        autoScroll: true,
       });
     }
   }
 
+  const warningCount = findings.filter((f) => f.muc_do === 'Cảnh báo').length;
+  const dangerCount = findings.filter((f) => f.muc_do === 'Nguy hiểm').length;
   const visibleFindings = showSafe
     ? findings
     : findings.filter((f) => f.muc_do !== 'An toàn');
@@ -325,190 +358,348 @@ export function ReviewPage() {
   });
 
   return (
-    <div className="space-y-4">
-      <PageHeader
-        title={session ? session.title : 'Rà soát hợp đồng bằng AI'}
-        description={
-          session
-            ? 'Bấm "Xem vị trí" trên từng thẻ rủi ro để tự động cuộn và tô sáng điều khoản.'
-            : 'Tải lên hợp đồng (.doc, .docx, .pdf <= 100MB) để AI phân tích rủi ro pháp lý.'
-        }
-        actions={
-          <div className="flex items-center gap-2 flex-wrap">
-            <Button variant="secondary" size="sm" onClick={() => setHistoryOpen(true)}>
-              Lịch sử ({history.length})
+    <div className="h-[calc(100vh-88px)] flex flex-col">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".doc,.docx,.pdf"
+        className="hidden"
+        onChange={handleFileInputChange}
+      />
+
+      {!session ? (
+        /* Initial Empty Upload State matching emlaw.vn/phan-tich-hop-dong */
+        <div className="relative flex-1 flex flex-col items-center justify-center p-4">
+          <div className="absolute top-0 right-0">
+            <Button
+              variant="secondary"
+              size="sm"
+              className="rounded-full gap-1.5 px-4 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 border-0"
+              onClick={() => setHistoryOpen(true)}
+            >
+              <Clock className="h-4 w-4" />
+              <span>Lịch sử</span>
             </Button>
-            {session && (
-              <>
-                <Button variant="secondary" size="sm" onClick={() => setPreModalOpen(true)}>
-                  Rà soát lại
-                </Button>
-                <Button variant="secondary" size="sm" onClick={handleShare}>
-                  Chia sẻ
-                </Button>
-                <Button size="sm" loading={exporting} onClick={handleExportDocx}>
-                  Tải bản rà soát (.docx)
+          </div>
+
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => !uploading && fileInputRef.current?.click()}
+            onKeyDown={(e) => {
+              if ((e.key === 'Enter' || e.key === ' ') && !uploading) {
+                fileInputRef.current?.click();
+              }
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={handleDrop}
+            className={`w-full max-w-[848px] h-[384px] rounded-2xl border-2 border-dashed p-8 shadow-sm flex flex-col items-center justify-center text-center transition cursor-pointer ${
+              dragging
+                ? 'border-blue-600 bg-blue-50/60 dark:bg-blue-950/20'
+                : 'border-zinc-900 dark:border-zinc-400 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-900/80'
+            }`}
+          >
+            {uploading ? (
+              <div className="space-y-3 flex flex-col items-center">
+                <Loader2 className="h-10 w-10 animate-spin text-blue-600" />
+                <div className="text-base font-semibold">Đang xử lý tài liệu hợp đồng...</div>
+                <div className="text-sm opacity-60">Vui lòng chờ trong giây lát</div>
+              </div>
+            ) : (
+              <div className="space-y-3 flex flex-col items-center">
+                <div className="h-12 w-12 rounded-xl bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center">
+                  <Upload className="h-6 w-6 text-zinc-800 dark:text-zinc-200" />
+                </div>
+                <div className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+                  Kéo thả hoặc nhấn để chọn hợp đồng, văn bản
+                </div>
+                <div className="text-sm text-zinc-500">
+                  Chỉ hỗ trợ file .doc, .docx, .pdf (tối đa 100 MB)
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        /* 50 / 50 Split-Screen Review State matching emlaw.vn */
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1 min-h-0">
+          {/* Cột trái (50%) */}
+          <div className="flex flex-col h-full min-h-0 rounded-2xl border bg-white dark:bg-zinc-900 overflow-hidden">
+            {/* Topbar cột trái */}
+            <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b shrink-0">
+              <div className="flex items-center gap-1.5">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="rounded-full"
+                  title="Chia sẻ"
+                  onClick={handleShare}
+                >
+                  <Share2 className="h-4 w-4" />
                 </Button>
                 <Button
-                  variant="ghost"
                   size="sm"
+                  variant="ghost"
+                  className="rounded-full gap-1.5 text-xs"
+                  loading={exporting}
+                  onClick={handleExportDocx}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Tải (.docx)</span>
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="rounded-full gap-1 text-xs"
+                  onClick={() => setHistoryOpen(true)}
+                >
+                  <Clock className="h-3.5 w-3.5" />
+                  <span>Lịch sử ({history.length})</span>
+                </Button>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="rounded-full text-xs"
+                  onClick={() => setPreModalOpen(true)}
+                >
+                  Rà soát lại
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="rounded-full gap-1 text-xs bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 border-0"
                   onClick={() => {
                     setSession(null);
                     setFindings([]);
                     setMessages([]);
                     setActiveHighlight(null);
+                    setActiveFindingIdx(null);
                   }}
                 >
-                  Tải file mới
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Review hợp đồng mới</span>
                 </Button>
-              </>
-            )}
-          </div>
-        }
-      />
-
-      {!session ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Tải lên hợp đồng cần rà soát</CardTitle>
-            <CardDescription>Hỗ trợ .doc, .docx, .pdf dung lượng tối đa 100 MB</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <FileUpload
-              files={files}
-              onChange={setFiles}
-              accept=".doc,.docx,.pdf"
-              maxSizeMb={100}
-              label="Kéo thả hoặc chọn file hợp đồng"
-              hint="Định dạng hỗ trợ: .doc, .docx, .pdf (tối đa 100 MB)"
-            />
-            <div className="flex justify-end">
-              <Button disabled={files.length === 0} loading={uploading} onClick={handleUpload}>
-                Tiếp tục &amp; Cấu hình rà soát
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 h-[calc(100vh-190px)] min-h-[600px]">
-          {/* Cột trái: 2/5 */}
-          <div className="lg:col-span-2 space-y-3 overflow-y-auto pr-2 h-full rounded-2xl border bg-white/60 dark:bg-zinc-900/40 p-3">
-            <ExpiredLawBanner laws={session.het_hieu_luc} />
-
-            {reviewing && (
-              <div className="rounded-xl border border-blue-200/80 dark:border-blue-800/50 bg-gradient-to-r from-blue-50/90 via-indigo-50/60 to-white dark:from-blue-950/40 dark:via-indigo-950/20 dark:to-zinc-900 p-3.5 shadow-sm space-y-2.5">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="h-7 w-7 rounded-full bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold text-blue-950 dark:text-blue-100 truncate">
-                        {reasoningText || 'AI đang phân tích hợp đồng...'}
-                      </div>
-                      <div className="text-[11px] opacity-70">
-                        {findings.length > 0
-                          ? `Đã trích xuất ${findings.length} điểm lưu ý...`
-                          : 'Đang đối chiếu điều khoản & căn cứ pháp luật'}
-                      </div>
-                    </div>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="gap-1.5 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40 shrink-0"
-                    onClick={handleStopStream}
-                  >
-                    <Square className="h-3 w-3 fill-current" />
-                    <span>Dừng</span>
-                  </Button>
-                </div>
-                <div className="h-1 w-full rounded-full bg-blue-100 dark:bg-blue-950 overflow-hidden">
-                  <div className="h-full w-2/3 rounded-full bg-gradient-to-r from-blue-500 via-indigo-500 to-blue-400 animate-pulse" />
-                </div>
               </div>
-            )}
+            </div>
 
-            <RagLogPanel steps={ragSteps} />
+            {/* Vùng nội dung phân tích cuộn được */}
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+              {reviewing && (
+                <div className="rounded-xl border border-blue-200/80 dark:border-blue-800/50 bg-gradient-to-r from-blue-50/90 via-indigo-50/60 to-white dark:from-blue-950/40 dark:via-indigo-950/20 dark:to-zinc-900 p-3.5 shadow-sm space-y-2.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="h-7 w-7 rounded-full bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-blue-950 dark:text-blue-100 truncate">
+                          {reasoningText || 'AI đang phân tích hợp đồng...'}
+                        </div>
+                        <div className="text-[11px] opacity-70">
+                          {findings.length > 0
+                            ? `Đã trích xuất ${findings.length} điểm lưu ý...`
+                            : 'Đang đối chiếu điều khoản & căn cứ pháp luật'}
+                        </div>
+                      </div>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="gap-1.5 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40 shrink-0"
+                      onClick={handleStopStream}
+                    >
+                      <Square className="h-3 w-3 fill-current" />
+                      <span>Dừng</span>
+                    </Button>
+                  </div>
+                  <div className="h-1 w-full rounded-full bg-blue-100 dark:bg-blue-950 overflow-hidden">
+                    <div className="h-full w-2/3 rounded-full bg-gradient-to-r from-blue-500 via-indigo-500 to-blue-400 animate-pulse" />
+                  </div>
+                </div>
+              )}
 
-            <Tabs
-              value={leftTab}
-              onChange={setLeftTab}
-              items={[
-                { value: 'findings', label: `Rủi ro (${visibleFindings.length})` },
-                { value: 'summary', label: 'Tóm tắt' },
-                { value: 'chat', label: `Hỏi đáp AI (${messages.length})` },
-              ]}
-            />
+              {/* Tóm tắt nội dung & Đánh giá tổng quan */}
+              {session.summary && (
+                <section className="space-y-2">
+                  <h2 className="text-lg font-bold tracking-tight">Tóm tắt &amp; Đánh giá tổng quan</h2>
+                  <div className="text-sm leading-relaxed whitespace-pre-wrap text-zinc-700 dark:text-zinc-300">
+                    {session.summary}
+                  </div>
+                </section>
+              )}
 
-            {leftTab === 'summary' && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-base">Tóm tắt tổng quan</CardTitle>
-                </CardHeader>
-                <CardContent className="text-sm whitespace-pre-wrap leading-relaxed">
-                  {session.summary || 'Chưa có tóm tắt. Hãy bấm "Rà soát lại" để chạy phân tích AI.'}
-                </CardContent>
-              </Card>
-            )}
+              {/* Hiệu lực văn bản */}
+              {session.het_hieu_luc?.length > 0 && (
+                <section className="space-y-2">
+                  <h2 className="text-lg font-bold tracking-tight">Hiệu lực văn bản</h2>
+                  <ExpiredLawBanner laws={session.het_hieu_luc} />
+                </section>
+              )}
 
-            {leftTab === 'findings' && (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="opacity-70">
-                    Đang hiển thị {visibleFindings.length} / {findings.length} mục
-                  </span>
-                  <button
-                    type="button"
-                    className="underline cursor-pointer opacity-80 hover:opacity-100"
-                    onClick={() => setShowSafe((s) => !s)}
-                  >
-                    {showSafe ? 'Ẩn mục An toàn' : 'Hiện cả mục An toàn'}
-                  </button>
+              <RagLogPanel steps={ragSteps} />
+
+              {/* Những điểm cần lưu ý trong hợp đồng */}
+              <section className="space-y-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <h3 className="text-sm font-semibold">
+                    Những điểm cần lưu ý trong hợp đồng ({visibleFindings.length})
+                  </h3>
+                  <div className="flex items-center gap-2">
+                    {warningCount > 0 && (
+                      <Badge tone="warning">{warningCount} Cảnh báo</Badge>
+                    )}
+                    {dangerCount > 0 && (
+                      <Badge tone="danger">{dangerCount} Nguy hiểm</Badge>
+                    )}
+                    <button
+                      type="button"
+                      className="text-xs underline opacity-70 hover:opacity-100 cursor-pointer"
+                      onClick={() => setShowSafe((s) => !s)}
+                    >
+                      {showSafe ? 'Ẩn An toàn' : 'Hiện An toàn'}
+                    </button>
+                  </div>
                 </div>
 
                 {visibleFindings.length === 0 ? (
                   <EmptyState
                     title={reviewing ? 'Đang trích xuất rủi ro...' : 'Chưa có thẻ rủi ro'}
-                    description="Các điều khoản rủi ro và đề xuất sửa sẽ hiển thị tại đây."
+                    description="Các điều khoản cần lưu ý sẽ xuất hiện tại đây."
                   />
                 ) : (
-                  visibleFindings.map((f) => (
-                    <FindingCard
-                      key={f.item_index}
-                      finding={f}
-                      isActive={activeFindingIdx === f.item_index}
-                      onLocate={handleLocateFinding}
-                      onSelectSnippet={(snippet) => {
-                        if (snippet.autoScroll) {
-                          setActiveFindingIdx(snippet.itemIndex);
-                        }
-                        setActiveHighlight({
-                          page: snippet.page,
-                          text: snippet.text,
-                          riskLevel: snippet.riskLevel,
-                          autoScroll: snippet.autoScroll,
-                        });
-                      }}
-                      onSaveProposal={handleSaveProposal}
-                    />
-                  ))
+                  <div className="space-y-2.5">
+                    {visibleFindings.map((f) => (
+                      <FindingCard
+                        key={f.item_index}
+                        finding={f}
+                        isActive={activeFindingIdx === f.item_index}
+                        onLocate={handleLocateFinding}
+                        onSelectSnippet={(snippet) => {
+                          if (snippet.autoScroll) {
+                            setActiveFindingIdx(snippet.itemIndex);
+                          }
+                          setActiveHighlight({
+                            page: snippet.page,
+                            text: snippet.text,
+                            riskLevel: snippet.riskLevel,
+                            autoScroll: snippet.autoScroll,
+                          });
+                        }}
+                        onSaveProposal={handleSaveProposal}
+                      />
+                    ))}
+                  </div>
                 )}
-              </div>
-            )}
 
-            {leftTab === 'chat' && (
-              <ReviewChatPanel
-                messages={messages}
-                streaming={chatting}
-                onSend={handleSendChat}
-                onStop={handleStopStream}
-              />
-            )}
+                {findings.length > 0 && (
+                  <div className="pt-1">
+                    <Button
+                      variant="soft"
+                      className="w-full rounded-xl gap-2"
+                      loading={exporting}
+                      onClick={handleExportDocx}
+                    >
+                      <Download className="h-4 w-4" />
+                      <span>Tải bản rà soát (.docx)</span>
+                    </Button>
+                  </div>
+                )}
+              </section>
+
+              {/* Lịch sử chat hỏi đáp tiếp trên hợp đồng */}
+              {messages.length > 0 && (
+                <section className="space-y-2.5 pt-2 border-t">
+                  <h3 className="text-sm font-semibold">Hỏi đáp tiếp về hợp đồng</h3>
+                  <div className="space-y-2">
+                    {messages.map((m, idx) => (
+                      <ChatMessage key={m.id || idx} role={m.role} content={m.content} />
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
+
+            {/* Bottom Sticky Prompt/Chat Bar matching emlaw.vn */}
+            <div className="p-3 border-t bg-zinc-50/70 dark:bg-zinc-900/80 shrink-0">
+              <div className="rounded-2xl border bg-white dark:bg-zinc-950 p-2.5 shadow-sm space-y-2">
+                <textarea
+                  rows={2}
+                  maxLength={5000}
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSendChat();
+                    }
+                  }}
+                  placeholder="Nhập câu hỏi hoặc yêu cầu phân tích thêm về hợp đồng..."
+                  className="w-full resize-none bg-transparent text-sm outline-none placeholder:text-zinc-400 px-1"
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setChatQuality('basic')}
+                      className={`px-2.5 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
+                        chatQuality === 'basic'
+                          ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900'
+                          : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                      }`}
+                    >
+                      Cơ bản
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setChatQuality('advanced')}
+                      className={`px-2.5 py-1 rounded-full text-xs font-medium transition cursor-pointer ${
+                        chatQuality === 'advanced'
+                          ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900'
+                          : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                      }`}
+                    >
+                      Nâng cao
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] opacity-50">{chatInput.length} / 5000</span>
+                    {chatting ? (
+                      <Button
+                        size="icon"
+                        variant="danger"
+                        className="h-8 w-8 rounded-full"
+                        onClick={handleStopStream}
+                        title="Dừng"
+                      >
+                        <Square className="h-3.5 w-3.5 fill-current" />
+                      </Button>
+                    ) : (
+                      <Button
+                        size="icon"
+                        className="h-8 w-8 rounded-full"
+                        disabled={!chatInput.trim()}
+                        onClick={handleSendChat}
+                        title="Gửi"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
-          {/* Cột phải: 3/5 */}
-          <div className="lg:col-span-3 h-full min-h-[450px]">
+          {/* Cột phải (50%) */}
+          <div className="h-full min-h-[450px]">
             <PdfHighlightViewer
               pdfUrl={session.display_contract_url}
               pages={session.pages}

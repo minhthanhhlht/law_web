@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
-import { Badge, Button } from '@mtdd/ui';
+import { Button } from '@mtdd/ui';
 import { getAuthToken } from '../api/client';
 import type { ContractPageText, RiskLevel } from '../types/review';
 import { matchTextSnippet } from '../utils/vn-text-match';
@@ -141,50 +141,43 @@ export function PdfHighlightViewer({
   const richHtmlPage = pages.find((p) => Boolean(p.html));
 
   return (
-    <div className="flex flex-col h-full rounded-xl border overflow-hidden">
-      <div className="flex items-center justify-between gap-2 px-3 py-2 border-b text-xs shrink-0">
-        <div className="flex items-center gap-2">
-          <span className="font-semibold">Tài liệu hợp đồng</span>
-          {numPages > 0 ? (
-            <Badge tone="slate">
-              Trang {currentPage} / {numPages}
-            </Badge>
-          ) : (
-            <Badge tone="slate">
-              {richHtmlPage ? 'Bản xem chuẩn Word' : `${pages.length || 1} phần`}
-            </Badge>
-          )}
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={scale <= 0.5}
-            onClick={() => setScale((s) => Math.max(0.5, Number((s - 0.1).toFixed(2))))}
-          >
-            -
-          </Button>
-          <button
-            type="button"
-            onClick={() => setScale(1.0)}
-            title="Đặt lại 100%"
-            className="w-12 text-center font-medium hover:underline cursor-pointer"
-          >
-            {Math.round(scale * 100)}%
-          </button>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={scale >= 2.0}
-            onClick={() => setScale((s) => Math.min(2.0, Number((s + 0.1).toFixed(2))))}
-          >
-            +
-          </Button>
-        </div>
+    <div className="relative flex flex-col h-full rounded-2xl border bg-zinc-100/80 dark:bg-zinc-950/60 overflow-hidden">
+      {/* Floating centered zoom pill */}
+      <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1 rounded-full border bg-white/95 dark:bg-zinc-900/95 backdrop-blur px-2.5 py-1 shadow-md text-xs">
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-6 w-6 p-0 rounded-full"
+          disabled={scale <= 0.5}
+          onClick={() => setScale((s) => Math.max(0.5, Number((s - 0.1).toFixed(2))))}
+        >
+          -
+        </Button>
+        <button
+          type="button"
+          onClick={() => setScale(1.0)}
+          title="Đặt lại 100%"
+          className="w-11 text-center font-semibold hover:underline cursor-pointer"
+        >
+          {Math.round(scale * 100)}%
+        </button>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-6 w-6 p-0 rounded-full"
+          disabled={scale >= 2.0}
+          onClick={() => setScale((s) => Math.min(2.0, Number((s + 0.1).toFixed(2))))}
+        >
+          +
+        </Button>
+        {numPages > 0 && (
+          <span className="pl-1.5 ml-1 border-l text-[11px] opacity-70">
+            Tr.{currentPage}/{numPages}
+          </span>
+        )}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-zinc-100 dark:bg-zinc-950/60">
+      <div className="flex-1 overflow-y-auto px-4 sm:px-6 pt-14 pb-6 space-y-4">
         {pdfDoc ? (
           Array.from({ length: numPages }, (_, idx) => idx + 1).map((pageNum) => (
             <div

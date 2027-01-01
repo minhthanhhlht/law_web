@@ -718,3 +718,21 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 15.90s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+---
+
+## Phiên 40 — 2027-01-01 17:24 (Thiết kế lại `/phan-tich-hop-dong` chuẩn giao diện `emlaw.vn`)
+
+### 1. Mục tiêu phiên
+- Kiểm tra trực tiếp giao diện `https://emlaw.vn/phan-tich-hop-dong` trên Chrome và thiết kế lại toàn bộ `ReviewPage.tsx`, `FindingCard.tsx`, `PdfHighlightViewer.tsx`, `index.css` khớp chuẩn giao diện đó.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Sửa [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx):**
+  - Màn hình Upload tối giản: nút pill `Lịch sử` góc trên phải + khung kéo thả căn giữa (`848px × 384px`, `2px dashed`).
+  - Màn hình Split-Screen 50/50: topbar cột trái (`Chia sẻ`, `Tải (.docx)`, `Lịch sử`, `Rà soát lại`, `Review hợp đồng mới`), phần phân tích cuộn mượt (`Tóm tắt & Đánh giá tổng quan`, `Hiệu lực văn bản`, `Những điểm cần lưu ý trong hợp đồng` kèm badge đếm `Cảnh báo` / `Nguy hiểm`, nút tải `.docx`), và thanh prompt/chat ghim cố định ở đáy (pill `Cơ bản`/`Nâng cao`, bộ đếm `0 / 5000`, nút gửi tròn).
+- **Sửa [`FindingCard.tsx`](file:///d:/LAW_WEB/frontend/src/components/FindingCard.tsx):** Bố cục accordion mũi tên trái, tiêu đề giữa, badge mức độ & trang bên phải.
+- **Sửa [`PdfHighlightViewer.tsx`](file:///d:/LAW_WEB/frontend/src/components/PdfHighlightViewer.tsx) & [`index.css`](file:///d:/LAW_WEB/frontend/src/index.css):** Thanh zoom `- 100% +` dạng pill nổi căn giữa phía trên và tiêu đề Điều màu xanh dương trong `.docx-paper`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.22s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
