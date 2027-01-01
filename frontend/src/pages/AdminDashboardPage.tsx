@@ -13,6 +13,7 @@ import {
   Input,
   PageHeader,
   Pagination,
+  Progress,
   Select,
   StatCard,
   StatusPill,
@@ -36,6 +37,7 @@ import {
   type AiProviderConfig,
   type AiProviderName,
   type LawDocumentItem,
+  type LawUploadProgress,
 } from '../api/adminApi';
 import { useAuth } from '../contexts/AuthContext';
 import type { AuthUser, UserRole } from '../types/auth';
@@ -82,6 +84,7 @@ export function AdminDashboardPage() {
   const [lawFiles, setLawFiles] = useState<File[]>([]);
   const [lawContent, setLawContent] = useState('');
   const [uploadingLaw, setUploadingLaw] = useState(false);
+  const [lawProgress, setLawProgress] = useState<LawUploadProgress | null>(null);
 
   async function loadAll() {
     try {
@@ -259,19 +262,23 @@ export function AdminDashboardPage() {
       return;
     }
     setUploadingLaw(true);
+    setLawProgress({ stage: 'uploading', percent: 5, message: 'Đang chuẩn bị dữ liệu nạp luật...' });
     try {
-      await uploadAdminLawApi({
-        ref: lawRef,
-        number: lawNumber,
-        title: lawTitle,
-        type: lawType,
-        agency: lawAgency,
-        eff_status: Number(lawStatus),
-        effective_from: lawEffectiveFrom || undefined,
-        replaces_number: lawReplacesNumber || undefined,
-        content_text: lawContent,
-        file: lawFiles[0] || null,
-      });
+      await uploadAdminLawApi(
+        {
+          ref: lawRef,
+          number: lawNumber,
+          title: lawTitle,
+          type: lawType,
+          agency: lawAgency,
+          eff_status: Number(lawStatus),
+          effective_from: lawEffectiveFrom || undefined,
+          replaces_number: lawReplacesNumber || undefined,
+          content_text: lawContent,
+          file: lawFiles[0] || null,
+        },
+        (progress) => setLawProgress(progress)
+      );
       setLawRef('');
       setLawNumber('');
       setLawTitle('');
@@ -286,6 +293,7 @@ export function AdminDashboardPage() {
       toast.error('Lỗi nạp luật', err instanceof Error ? err.message : 'Thất bại');
     } finally {
       setUploadingLaw(false);
+      setTimeout(() => setLawProgress(null), 1200);
     }
   }
 
@@ -595,8 +603,20 @@ export function AdminDashboardPage() {
                     onChange={(e) => setLawContent(e.target.value)}
                   />
                 </Field>
-                <Button type="submit" loading={uploadingLaw}>
-                  Nạp vào Kho Luật
+                {lawProgress && (
+                  <div className="rounded-lg border border-blue-200 bg-blue-50/60 dark:border-blue-900/50 dark:bg-blue-950/30 p-3 space-y-2">
+                    <Progress
+                      value={lawProgress.percent}
+                      max={100}
+                      tone={lawProgress.stage === 'error' ? 'danger' : lawProgress.stage === 'done' ? 'success' : 'primary'}
+                      size="sm"
+                      label={lawProgress.message}
+                      showValue
+                    />
+                  </div>
+                )}
+                <Button type="submit" loading={uploadingLaw} disabled={uploadingLaw}>
+                  {uploadingLaw ? 'Đang nạp vào Kho Luật...' : 'Nạp vào Kho Luật'}
                 </Button>
               </form>
             </CardContent>

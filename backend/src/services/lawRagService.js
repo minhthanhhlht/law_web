@@ -78,10 +78,12 @@ export async function ingestLawDocument({
   effective_from = null,
   replaces_number = null,
   content_text,
+  onProgress,
 }) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    onProgress?.({ stage: 'indexing', percent: 60, message: 'Đang lưu thông tin văn bản vào cơ sở dữ liệu...' });
 
     const docRes = await client.query(
       `INSERT INTO law_documents (ref, number, title, type, agency, eff_status, effective_from, html_content)
@@ -103,12 +105,33 @@ export async function ingestLawDocument({
     await client.query('DELETE FROM law_units WHERE document_id = $1', [doc.id]);
 
     const units = splitLawIntoUnits(content_text);
-    for (const unit of units) {
+    const totalUnits = units.length;
+    onProgress?.({
+      stage: 'indexing',
+      percent: 65,
+      message: `Đang đánh chỉ mục ${totalUnits} điều khoản...`,
+      current: 0,
+      total: totalUnits,
+    });
+
+    const reportEvery = Math.max(1, Math.floor(totalUnits / 15));
+    for (let i = 0; i < totalUnits; i++) {
+      const unit = units[i];
       await client.query(
         `INSERT INTO law_units (document_id, unit_index, article_no, heading, content_text)
          VALUES ($1, $2, $3, $4, $5)`,
         [doc.id, unit.unit_index, unit.article_no, unit.heading, unit.content_text]
       );
+      if ((i + 1) % reportEvery === 0 || i + 1 === totalUnits) {
+        const pct = 65 + Math.round(((i + 1) / Math.max(1, totalUnits)) * 30);
+        onProgress?.({
+          stage: 'indexing',
+          percent: pct,
+          message: `Đang đánh chỉ mục điều khoản (${i + 1}/${totalUnits})...`,
+          current: i + 1,
+          total: totalUnits,
+        });
+      }
     }
 
     if (replaces_number && replaces_number.trim()) {

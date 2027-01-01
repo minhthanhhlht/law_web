@@ -151,38 +151,62 @@ router.get('/laws', async (_req, res, next) => {
 });
 
 router.post('/laws/upload', uploadLawFile.single('file'), async (req, res, next) => {
+  const wantsStream = req.query.stream === '1' || req.headers.accept?.includes('text/event-stream');
+  const sendEvent = (payload) => {
+    if (!wantsStream || res.writableEnded) return;
+    res.write(`data: ${JSON.stringify(payload)}\n\n`);
+  };
+
+  if (wantsStream) {
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+  }
+
+  const fail = (status, message, extra = {}) => {
+    if (wantsStream) {
+      sendEvent({ stage: 'error', percent: 0, error: message });
+      return res.end();
+    }
+    return res.status(status).json({ error: message, ...extra });
+  };
+
   try {
     const parsed = lawUploadSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ error: 'Invalid law payload', details: parsed.error.flatten() });
+      return fail(400, 'Dữ liệu văn bản luật không hợp lệ', { details: parsed.error.flatten() });
     }
 
     let contentText = (parsed.data.content_text || '').trim();
     if (req.file) {
       const ext = path.extname(req.file.originalname).toLowerCase();
+      sendEvent({ stage: 'extracting', percent: 35, message: `Đang đọc nội dung file (${ext || 'text'})...` });
       try {
         if (ext === '.pdf') {
           const pages = await extractPdfPages(req.file.path);
           contentText = pages.map((p) => p.text).filter(Boolean).join('\n\n');
           if (contentText.length < 10) {
+            sendEvent({ stage: 'extracting', percent: 45, message: 'PDF dạng scan — đang nhận dạng chữ bằng Gemini OCR...' });
             contentText = await ocrPdfWithGemini(req.file.path);
           }
           if (contentText.length < 10) {
-            return res.status(400).json({
-              error:
-                'File PDF không có lớp chữ (PDF scan). Vui lòng cấu hình Gemini API Key để tự động OCR hoặc dán nội dung vào ô bên dưới.',
-            });
+            return fail(
+              400,
+              'File PDF không có lớp chữ (PDF scan). Vui lòng cấu hình Gemini API Key để tự động OCR hoặc dán nội dung vào ô bên dưới.'
+            );
           }
         } else if (ext === '.docx') {
           const pages = await extractDocxPages(req.file.path);
           contentText = pages.map((p) => p.text).filter(Boolean).join('\n\n');
         } else if (ext === '.doc') {
+          sendEvent({ stage: 'extracting', percent: 42, message: 'Đang chuyển đổi định dạng .doc để trích xuất chữ...' });
           const convertedPdf = await convertDocToPdf(req.file.path);
           if (!convertedPdf) {
-            return res.status(400).json({
-              error:
-                'Định dạng .doc cũ cần LibreOffice để đọc. Vui lòng lưu file sang .docx/.pdf hoặc dán nội dung vào ô bên dưới.',
-            });
+            return fail(
+              400,
+              'Định dạng .doc cũ cần LibreOffice để đọc. Vui lòng lưu file sang .docx/.pdf hoặc dán nội dung vào ô bên dưới.'
+            );
           }
           const pages = await extractPdfPages(convertedPdf);
           contentText = pages.map((p) => p.text).filter(Boolean).join('\n\n');
@@ -193,23 +217,38 @@ router.post('/laws/upload', uploadLawFile.single('file'), async (req, res, next)
               ? raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
               : raw.trim();
         }
+        sendEvent({ stage: 'extracting', percent: 55, message: 'Đã trích xuất xong nội dung văn bản.' });
       } finally {
         await fs.unlink(req.file.path).catch(() => {});
       }
     }
 
     if (contentText.length < 10) {
-      return res.status(400).json({
-        error: 'Nội dung văn bản luật quá ngắn (tối thiểu 10 ký tự) hoặc file không có chữ.',
-      });
+      return fail(400, 'Nội dung văn bản luật quá ngắn (tối thiểu 10 ký tự) hoặc file không có chữ.');
     }
 
     const doc = await ingestLawDocument({
       ...parsed.data,
       content_text: contentText,
+      onProgress: (info) => sendEvent(info),
     });
+
+    if (wantsStream) {
+      sendEvent({
+        stage: 'done',
+        percent: 100,
+        message: `Hoàn tất! Đã nạp ${doc.unit_count} điều khoản vào Kho Luật.`,
+        item: doc,
+      });
+      return res.end();
+    }
+
     res.status(201).json({ item: doc });
   } catch (err) {
+    if (wantsStream) {
+      sendEvent({ stage: 'error', percent: 0, error: err?.message || 'Lỗi nạp văn bản luật' });
+      return res.end();
+    }
     next(err);
   }
 });

@@ -114,46 +114,153 @@ export function getAdminLawsApi(): Promise<{ items: LawDocumentItem[] }> {
   return apiRequest<{ items: LawDocumentItem[] }>('/api/admin/laws');
 }
 
-export async function uploadAdminLawApi(payload: {
-  ref: string;
-  number: string;
-  title: string;
-  type?: string;
-  agency?: string;
-  eff_status: number;
-  effective_from?: string;
-  replaces_number?: string;
-  content_text?: string;
-  file?: File | null;
-}): Promise<{ item: LawDocumentItem }> {
-  if (payload.file) {
-    const formData = new FormData();
-    formData.append('file', payload.file);
-    formData.append('ref', payload.ref);
-    formData.append('number', payload.number);
-    formData.append('title', payload.title);
-    if (payload.type) formData.append('type', payload.type);
-    if (payload.agency) formData.append('agency', payload.agency);
-    formData.append('eff_status', String(payload.eff_status));
-    if (payload.effective_from) formData.append('effective_from', payload.effective_from);
-    if (payload.replaces_number) formData.append('replaces_number', payload.replaces_number);
-    if (payload.content_text) formData.append('content_text', payload.content_text);
+export interface LawUploadProgress {
+  stage: 'uploading' | 'extracting' | 'indexing' | 'done' | 'error';
+  percent: number;
+  message: string;
+  current?: number;
+  total?: number;
+}
+
+export async function uploadAdminLawApi(
+  payload: {
+    ref: string;
+    number: string;
+    title: string;
+    type?: string;
+    agency?: string;
+    eff_status: number;
+    effective_from?: string;
+    replaces_number?: string;
+    content_text?: string;
+    file?: File | null;
+  },
+  onProgress?: (progress: LawUploadProgress) => void
+): Promise<{ item: LawDocumentItem }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/admin/laws/upload?stream=1', true);
 
     const token = getAuthToken();
-    const res = await fetch('/api/admin/laws/upload', {
-      method: 'POST',
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-      body: formData,
-    });
-    const data = (await res.json()) as { item: LawDocumentItem; error?: string };
-    if (!res.ok) {
-      throw new Error(data.error || 'Upload văn bản luật thất bại');
+    if (token) {
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
     }
-    return data;
-  }
+    xhr.setRequestHeader('Accept', 'text/event-stream');
 
-  return apiRequest<{ item: LawDocumentItem }>('/api/admin/laws/upload', {
-    method: 'POST',
-    body: JSON.stringify(payload),
+    let processedLen = 0;
+    let buffer = '';
+    let settled = false;
+    let resultItem: LawDocumentItem | null = null;
+    let streamError: string | null = null;
+
+    const parseChunk = (text: string) => {
+      buffer += text;
+      const events = buffer.split('\n\n');
+      buffer = events.pop() ?? '';
+      for (const evt of events) {
+        const line = evt
+          .split('\n')
+          .find((l) => l.startsWith('data: '));
+        if (!line) continue;
+        try {
+          const data = JSON.parse(line.slice(6)) as LawUploadProgress & {
+            item?: LawDocumentItem;
+            error?: string;
+          };
+          if (data.stage === 'error') {
+            streamError = data.error || 'Nạp văn bản luật thất bại';
+            onProgress?.({ stage: 'error', percent: 0, message: streamError });
+          } else {
+            onProgress?.({
+              stage: data.stage,
+              percent: data.percent,
+              message: data.message,
+              current: data.current,
+              total: data.total,
+            });
+            if (data.stage === 'done' && data.item) {
+              resultItem = data.item;
+            }
+          }
+        } catch {
+          // ignore partial JSON
+        }
+      }
+    };
+
+    if (payload.file) {
+      onProgress?.({ stage: 'uploading', percent: 5, message: 'Đang tải file lên máy chủ...' });
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable && ev.total > 0) {
+          const pct = Math.min(30, Math.max(5, Math.round((ev.loaded / ev.total) * 30)));
+          onProgress?.({
+            stage: 'uploading',
+            percent: pct,
+            message: `Đang tải file lên máy chủ (${Math.round((ev.loaded / ev.total) * 100)}%)...`,
+          });
+        }
+      };
+    } else {
+      onProgress?.({ stage: 'indexing', percent: 35, message: 'Đang gửi nội dung lên máy chủ...' });
+    }
+
+    xhr.onprogress = () => {
+      const nextChunk = xhr.responseText.slice(processedLen);
+      processedLen = xhr.responseText.length;
+      if (nextChunk) parseChunk(nextChunk);
+    };
+
+    xhr.onload = () => {
+      if (settled) return;
+      const tail = xhr.responseText.slice(processedLen);
+      if (tail) parseChunk(tail);
+      if (buffer.trim()) parseChunk('\n\n');
+
+      settled = true;
+      if (streamError) {
+        reject(new Error(streamError));
+        return;
+      }
+      if (resultItem) {
+        resolve({ item: resultItem });
+        return;
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          const json = JSON.parse(xhr.responseText) as { item?: LawDocumentItem; error?: string };
+          if (json.item) {
+            resolve({ item: json.item });
+            return;
+          }
+        } catch {
+          // fallthrough
+        }
+      }
+      reject(new Error('Không nhận được kết quả nạp văn bản luật từ máy chủ.'));
+    };
+
+    xhr.onerror = () => {
+      if (settled) return;
+      settled = true;
+      reject(new Error('Mất kết nối mạng khi nạp văn bản luật.'));
+    };
+
+    if (payload.file) {
+      const formData = new FormData();
+      formData.append('file', payload.file);
+      formData.append('ref', payload.ref);
+      formData.append('number', payload.number);
+      formData.append('title', payload.title);
+      if (payload.type) formData.append('type', payload.type);
+      if (payload.agency) formData.append('agency', payload.agency);
+      formData.append('eff_status', String(payload.eff_status));
+      if (payload.effective_from) formData.append('effective_from', payload.effective_from);
+      if (payload.replaces_number) formData.append('replaces_number', payload.replaces_number);
+      if (payload.content_text) formData.append('content_text', payload.content_text);
+      xhr.send(formData);
+    } else {
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.send(JSON.stringify(payload));
+    }
   });
 }

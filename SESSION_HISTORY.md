@@ -879,3 +879,24 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - Sinh file bằng `docx` v9.22.0 và kiểm tra nội dung bằng `mammoth`: `952.864` ký tự, `202.328` từ (~`506` trang A4 ước tính theo mật độ 400 từ/trang, kết hợp bảng biểu và ngắt trang chương/phụ lục), kích thước file nén `87.992 bytes` (~0.08 MB).
 - Đẩy file lên `origin/main`.
+
+
+---
+
+## Phiên 50 — 2027-01-01 19:50 (Hiển thị tiến trình real-time khi nạp văn bản vào Kho Luật)
+
+### 1. Mục tiêu phiên
+- Bổ sung thanh tiến trình và thông báo từng giai đoạn theo thời gian thực khi Admin nạp văn bản luật mới vào Kho Luật (upload file, trích xuất/OCR, tách & đánh chỉ mục điều khoản vào PostgreSQL).
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`lawRagService.js`](file:///d:/LAW_WEB/backend/src/services/lawRagService.js): Thêm callback `onProgress` trong `ingestLawDocument` báo tiến độ từng lô điều khoản (`60% → 95%`).
+  - Sửa [`adminRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/adminRoutes.js): Hỗ trợ `?stream=1` (`text/event-stream`) trên `POST /api/admin/laws/upload` phát các sự kiện `extracting`, `indexing`, `done`, `error`.
+- **Frontend:**
+  - Sửa [`adminApi.ts`](file:///d:/LAW_WEB/frontend/src/api/adminApi.ts): Dùng `XMLHttpRequest` trong `uploadAdminLawApi` kết hợp `xhr.upload.onprogress` (`0% → 30%`) và đọc SSE stream từ `xhr.onprogress` (`35% → 100%`).
+  - Sửa [`AdminDashboardPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/AdminDashboardPage.tsx): Dùng component `Progress` của `@mtdd/ui` hiển thị thanh tiến trình % và mô tả giai đoạn ngay trên form Nạp Kho Luật.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check backend/src/services/lawRagService.js` & `node --check backend/src/routes/adminRoutes.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.07s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
