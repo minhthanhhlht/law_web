@@ -24,6 +24,7 @@ function sanitizeUser(row) {
     company: row.company || '',
     position: row.position || '',
     bio: row.bio || '',
+    avatar_url: row.avatar_url || '',
     created_at: row.created_at,
   };
 }
@@ -52,7 +53,7 @@ export async function registerUser({ email, password, name }) {
 export async function loginUser({ email, password }) {
   const normalizedEmail = email.trim().toLowerCase();
   const result = await query(
-    `SELECT id, email, password_hash, name, role, is_active, is_premium, balance_xu, phone, company, position, bio, created_at
+    `SELECT id, email, password_hash, name, role, is_active, is_premium, balance_xu, phone, company, position, bio, avatar_url, created_at
      FROM users
      WHERE email = $1`,
     [normalizedEmail]
@@ -87,7 +88,7 @@ export async function updateUserProfile(
   { name, phone, company, position, bio, current_password, new_password }
 ) {
   const existing = await query(
-    `SELECT id, email, password_hash, name, role, is_active, is_premium, balance_xu, phone, company, position, bio, created_at
+    `SELECT id, email, password_hash, name, role, is_active, is_premium, balance_xu, phone, company, position, bio, avatar_url, created_at
      FROM users WHERE id = $1`,
     [userId]
   );
@@ -125,9 +126,29 @@ export async function updateUserProfile(
     `UPDATE users
      SET name = $1, phone = $2, company = $3, position = $4, bio = $5, password_hash = $6
      WHERE id = $7
-     RETURNING id, email, name, role, is_active, is_premium, balance_xu, phone, company, position, bio, created_at`,
+     RETURNING id, email, name, role, is_active, is_premium, balance_xu, phone, company, position, bio, avatar_url, created_at`,
     [nextName, nextPhone, nextCompany, nextPosition, nextBio, nextPasswordHash, userId]
   );
 
   return { user: sanitizeUser(updated.rows[0]) };
+}
+
+export async function updateUserAvatar(userId, avatarUrl) {
+  const prevRes = await query('SELECT avatar_url FROM users WHERE id = $1', [userId]);
+  const prevUrl = prevRes.rows[0]?.avatar_url || '';
+
+  const updated = await query(
+    `UPDATE users
+     SET avatar_url = $1
+     WHERE id = $2
+     RETURNING id, email, name, role, is_active, is_premium, balance_xu, phone, company, position, bio, avatar_url, created_at`,
+    [avatarUrl, userId]
+  );
+  if (updated.rowCount === 0) {
+    const err = new Error('Không tìm thấy tài khoản');
+    err.status = 404;
+    throw err;
+  }
+
+  return { user: sanitizeUser(updated.rows[0]), prevUrl };
 }

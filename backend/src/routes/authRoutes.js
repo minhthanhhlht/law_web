@@ -1,7 +1,10 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth } from '../middlewares/auth.js';
-import { loginUser, registerUser, updateUserProfile } from '../services/authService.js';
+import { avatarsDir, uploadAvatar } from '../middlewares/upload.js';
+import { loginUser, registerUser, updateUserAvatar, updateUserProfile } from '../services/authService.js';
 
 const router = Router();
 
@@ -66,6 +69,40 @@ router.patch('/me', requireAuth, async (req, res, next) => {
     return res.json(result);
   } catch (err) {
     next(err);
+  }
+});
+
+router.post('/avatar', requireAuth, uploadAvatar.single('avatar'), async (req, res, next) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'Vui lòng chọn ảnh đại diện' });
+    }
+    const avatarUrl = `/api/auth/avatar/${req.file.filename}`;
+    const { user, prevUrl } = await updateUserAvatar(req.user.id, avatarUrl);
+
+    if (prevUrl && prevUrl.startsWith('/api/auth/avatar/')) {
+      const oldName = path.basename(prevUrl);
+      await fs.unlink(path.join(avatarsDir, oldName)).catch(() => {});
+    }
+
+    return res.json({ user });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/avatar/:filename', async (req, res) => {
+  const safeName = path.basename(req.params.filename || '');
+  if (!safeName || safeName !== req.params.filename) {
+    return res.status(400).json({ error: 'Invalid filename' });
+  }
+  const fullPath = path.join(avatarsDir, safeName);
+  try {
+    await fs.access(fullPath);
+    res.setHeader('Cache-Control', 'public, max-age=604800');
+    return res.sendFile(fullPath);
+  } catch {
+    return res.status(404).json({ error: 'Avatar not found' });
   }
 });
 

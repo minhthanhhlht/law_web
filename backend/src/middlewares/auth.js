@@ -13,7 +13,7 @@ export async function requireAuth(req, res, next) {
 
     const payload = jwt.verify(token, env.jwtSecret);
     const result = await query(
-      'SELECT id, email, name, role, is_active, is_premium, balance_xu, phone, company, position, bio, created_at FROM users WHERE id = $1',
+      'SELECT id, email, name, role, is_active, is_premium, balance_xu, phone, company, position, bio, avatar_url, created_at FROM users WHERE id = $1',
       [payload.sub]
     );
 
@@ -47,7 +47,7 @@ export async function optionalAuth(req, _res, next) {
     }
     const payload = jwt.verify(token, env.jwtSecret);
     const result = await query(
-      'SELECT id, email, name, role, is_active, is_premium, balance_xu, phone, company, position, bio, created_at FROM users WHERE id = $1',
+      'SELECT id, email, name, role, is_active, is_premium, balance_xu, phone, company, position, bio, avatar_url, created_at FROM users WHERE id = $1',
       [payload.sub]
     );
     if (result.rowCount > 0 && result.rows[0].is_active) {

@@ -53,3 +53,29 @@ export const uploadLawFile = multer({
     fileSize: MAX_FILE_SIZE_BYTES,
   },
 });
+
+export const avatarsDir = path.join(env.storageDir, 'avatars');
+fs.mkdirSync(avatarsDir, { recursive: true });
+
+const ALLOWED_AVATAR_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
+
+export const uploadAvatar = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, avatarsDir),
+    filename: (_req, file, cb) => {
+      const ext = path.extname(file.originalname).toLowerCase();
+      cb(null, `${uuidv4()}${ext}`);
+    },
+  }),
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname).toLowerCase();
+    if (!ALLOWED_AVATAR_EXTENSIONS.has(ext)) {
+      cb(new Error('Chỉ hỗ trợ ảnh .png, .jpg, .jpeg, .webp'));
+      return;
+    }
+    cb(null, true);
+  },
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5 MB
+  },
+});

@@ -1218,3 +1218,27 @@
 - Test trực tiếp `getAiUsageAnalytics({ days: 30, provider: 'all' })` và `{ days: 7, provider: 'gemini' }` trên PostgreSQL → pass sạch lỗi.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.08s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 67 — 2027-01-01 21:48 (Bổ sung upload ảnh đại diện cá nhân cho Profile người dùng)
+
+### 1. Mục tiêu phiên
+- Cho phép mọi người dùng tự tải lên ảnh đại diện (`.png`, `.jpg`, `.jpeg`, `.webp`, tối đa 5 MB) ở trang Hồ sơ & Cài đặt và hiển thị đồng bộ trên thanh Header.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Database:**
+  - Tạo mới [`006_add_user_avatar.sql`](file:///d:/LAW_WEB/backend/migrations/006_add_user_avatar.sql): Thêm cột `avatar_url` vào bảng `users`; đã chạy `npm run db:migrate`.
+- **Backend:**
+  - Sửa [`upload.js`](file:///d:/LAW_WEB/backend/src/middlewares/upload.js): Thêm `avatarsDir` và `uploadAvatar` (giới hạn 5 MB, chỉ nhận `.png`, `.jpg`, `.jpeg`, `.webp`).
+  - Sửa [`auth.js`](file:///d:/LAW_WEB/backend/src/middlewares/auth.js), [`authService.js`](file:///d:/LAW_WEB/backend/src/services/authService.js), [`authRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/authRoutes.js): Thêm `updateUserAvatar`, `POST /api/auth/avatar` (tự xóa ảnh cũ trên đĩa) và `GET /api/auth/avatar/:filename`.
+- **Frontend:**
+  - Sửa [`auth.ts`](file:///d:/LAW_WEB/frontend/src/types/auth.ts) & [`authApi.ts`](file:///d:/LAW_WEB/frontend/src/api/authApi.ts): Thêm `avatar_url` và `uploadAvatarApi`.
+  - Sửa [`SettingsPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/SettingsPage.tsx) & [`MainLayout.tsx`](file:///d:/LAW_WEB/frontend/src/components/MainLayout.tsx): Thêm nút **Đổi ảnh** trên thẻ tổng quan Profile và hiển thị `Avatar` cạnh tên người dùng trên Header.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm --prefix backend run db:migrate` → `[Migrate] Applied 006_add_user_avatar.sql`.
+- `node --check` cho `upload.js`, `auth.js`, `authService.js`, `authRoutes.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.69s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { PanelLeftClose, PanelLeftOpen, Settings, Shield } from 'lucide-react';
-import { AppShell, Badge, Button, StatusPill, ThemeToggle, type NavItem } from '@mtdd/ui';
+import { AppShell, Avatar, Badge, Button, StatusPill, ThemeToggle, type NavItem } from '@mtdd/ui';
 import { useAuth } from '../contexts/AuthContext';
 import { isAdminRole } from '../types/auth';
 import {
@@ -186,6 +186,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
               className="hidden sm:flex items-center gap-2 text-sm font-medium hover:underline cursor-pointer"
               title="Xem hồ sơ cá nhân"
             >
+              <Avatar src={user.avatar_url || undefined} name={user.name} size="sm" />
               <span>{user.name}</span>
             </button>
           )}

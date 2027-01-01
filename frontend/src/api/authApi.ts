@@ -1,4 +1,4 @@
-import { apiRequest } from './client';
+import { apiRequest, getAuthToken } from './client';
 import type { AuthResponse, AuthUser } from '../types/auth';
 
 export function loginApi(payload: { email: string; password: string }): Promise<AuthResponse> {
@@ -36,4 +36,20 @@ export function updateMeApi(payload: {
     method: 'PATCH',
     body: JSON.stringify(payload),
   });
+}
+
+export async function uploadAvatarApi(file: File): Promise<{ user: AuthUser }> {
+  const formData = new FormData();
+  formData.append('avatar', file);
+  const token = getAuthToken();
+  const res = await fetch('/api/auth/avatar', {
+    method: 'POST',
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    body: formData,
+  });
+  const data = (await res.json()) as { user?: AuthUser; error?: string };
+  if (!res.ok || !data.user) {
+    throw new Error(data.error || 'Tải ảnh đại diện thất bại');
+  }
+  return { user: data.user };
 }

@@ -16,6 +16,7 @@ export interface AuthUser {
   company?: string;
   position?: string;
   bio?: string;
+  avatar_url?: string;
   created_at: string;
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   Avatar,
   Badge,
@@ -15,8 +15,8 @@ import {
   ThemeToggle,
   useToast,
 } from '@mtdd/ui';
-import { Eye, EyeOff } from 'lucide-react';
-import { updateMeApi } from '../api/authApi';
+import { Camera, Eye, EyeOff } from 'lucide-react';
+import { updateMeApi, uploadAvatarApi } from '../api/authApi';
 import { useAuth } from '../contexts/AuthContext';
 
 export function SettingsPage() {
@@ -35,6 +35,8 @@ export function SettingsPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPasswords, setShowPasswords] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (user) {
@@ -98,6 +100,26 @@ export function SettingsPage() {
     }
   }
 
+  async function handleAvatarChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Ảnh quá lớn', 'Vui lòng chọn ảnh có dung lượng tối đa 5 MB.');
+      return;
+    }
+    setUploadingAvatar(true);
+    try {
+      const res = await uploadAvatarApi(file);
+      updateUser(res.user);
+      toast.success('Đã cập nhật ảnh đại diện', 'Ảnh cá nhân mới đã được lưu.');
+    } catch (err) {
+      toast.error('Lỗi tải ảnh', err instanceof Error ? err.message : 'Thất bại');
+    } finally {
+      setUploadingAvatar(false);
+    }
+  }
+
   const joinedDate = user?.created_at
     ? new Date(user.created_at).toLocaleDateString('vi-VN')
     : '—';
@@ -113,7 +135,31 @@ export function SettingsPage() {
       <Card>
         <CardContent className="pt-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <Avatar name={user?.name || user?.email || 'U'} size="lg" />
+            <div className="flex flex-col items-center gap-2">
+              <Avatar
+                src={user?.avatar_url || undefined}
+                name={user?.name || user?.email || 'U'}
+                size="lg"
+              />
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={handleAvatarChange}
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="soft"
+                className="h-7 px-2.5 text-xs gap-1"
+                loading={uploadingAvatar}
+                onClick={() => avatarInputRef.current?.click()}
+              >
+                <Camera className="h-3.5 w-3.5" />
+                <span>Đổi ảnh</span>
+              </Button>
+            </div>
             <div className="space-y-1">
               <div className="text-lg font-semibold">{user?.name}</div>
               <div className="text-sm opacity-75">{user?.email}</div>
