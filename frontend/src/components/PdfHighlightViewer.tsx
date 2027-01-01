@@ -34,7 +34,7 @@ export function PdfHighlightViewer({
   pages = [],
   activeHighlight,
 }: PdfHighlightViewerProps) {
-  const [scale, setScale] = useState(1.1);
+  const [scale, setScale] = useState(1.0);
   const [numPages, setNumPages] = useState(0);
   const [currentPage, setCurrentPage] = useState(1);
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
@@ -154,16 +154,23 @@ export function PdfHighlightViewer({
             size="sm"
             variant="ghost"
             disabled={scale <= 0.5}
-            onClick={() => setScale((s) => Math.max(0.5, Number((s - 0.15).toFixed(2))))}
+            onClick={() => setScale((s) => Math.max(0.5, Number((s - 0.1).toFixed(2))))}
           >
             -
           </Button>
-          <span className="w-12 text-center font-medium">{Math.round(scale * 100)}%</span>
+          <button
+            type="button"
+            onClick={() => setScale(1.0)}
+            title="Đặt lại 100%"
+            className="w-12 text-center font-medium hover:underline cursor-pointer"
+          >
+            {Math.round(scale * 100)}%
+          </button>
           <Button
             size="sm"
             variant="ghost"
             disabled={scale >= 2.0}
-            onClick={() => setScale((s) => Math.min(2.0, Number((s + 0.15).toFixed(2))))}
+            onClick={() => setScale((s) => Math.min(2.0, Number((s + 0.1).toFixed(2))))}
           >
             +
           </Button>

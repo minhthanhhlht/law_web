@@ -70,9 +70,28 @@ export async function extractPdfPages(pdfPath) {
 }
 
 export async function extractDocxPages(docxPath) {
+  const transformAlignment = mammoth.transforms.paragraph((paragraph) => {
+    if (paragraph.alignment === 'center' && !paragraph.styleName) {
+      return { ...paragraph, styleName: 'DocxCenter' };
+    }
+    if (paragraph.alignment === 'right' && !paragraph.styleName) {
+      return { ...paragraph, styleName: 'DocxRight' };
+    }
+    return paragraph;
+  });
+
   const [rawRes, htmlRes] = await Promise.all([
     mammoth.extractRawText({ path: docxPath }),
-    mammoth.convertToHtml({ path: docxPath }),
+    mammoth.convertToHtml(
+      { path: docxPath },
+      {
+        transformDocument: transformAlignment,
+        styleMap: [
+          "p[style-name='DocxCenter'] => p.docx-center:fresh",
+          "p[style-name='DocxRight'] => p.docx-right:fresh",
+        ],
+      }
+    ),
   ]);
 
   const fullText = (rawRes.value || '').trim();

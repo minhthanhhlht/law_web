@@ -620,3 +620,22 @@
 - `node --check` cho `documentService.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 11.04s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+---
+
+## Phiên 34 — 2027-01-01 17:03 (Giữ căn giữa/căn phải cho bản xem `.docx` & Đặt Zoom mặc định `100%`)
+
+### 1. Mục tiêu phiên
+- Bảo toàn căn giữa (Quốc hiệu, Tiêu đề) và căn phải khi chuyển đổi `.docx` sang HTML, đồng thời chỉnh zoom mặc định về `100%` với bước nhảy `10%`.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`documentService.js`](file:///d:/LAW_WEB/backend/src/services/documentService.js): Thêm `mammoth.transforms.paragraph` + `styleMap` (`DocxCenter` → `p.docx-center`, `DocxRight` → `p.docx-right`).
+- **Frontend:**
+  - Sửa [`index.css`](file:///d:/LAW_WEB/frontend/src/index.css): Thêm `.docx-paper p.docx-center` và `.docx-paper p.docx-right`.
+  - Sửa [`PdfHighlightViewer.tsx`](file:///d:/LAW_WEB/frontend/src/components/PdfHighlightViewer.tsx): Đặt `scale` mặc định `1.0` (`100%`), bước nhảy `0.1` (`10%`), và cho phép bấm vào số `%` để reset về `100%`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check` cho `documentService.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 12.96s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

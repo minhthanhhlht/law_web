@@ -32,6 +32,14 @@
   text-align: justify;
 }
 
+.docx-paper p.docx-center {
+  text-align: center;
+}
+
+.docx-paper p.docx-right {
+  text-align: right;
+}
+
 .docx-paper table {
   width: 100%;
   border-collapse: collapse;
