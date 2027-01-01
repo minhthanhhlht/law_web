@@ -98,7 +98,13 @@ export function FindingCard({
         }
       }}
     >
-      <CardHeader className={!expanded ? 'py-3 px-4' : 'px-4 pt-3.5 pb-2'}>
+      <CardHeader
+        className={
+          !expanded
+            ? '!p-3.5 md:!p-4'
+            : '!px-4 !pt-3.5 !pb-2 md:!px-4 md:!pt-3.5 md:!pb-2'
+        }
+      >
         <div className="flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <span className="text-zinc-500 shrink-0">

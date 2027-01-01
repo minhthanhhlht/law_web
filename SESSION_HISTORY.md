@@ -766,3 +766,17 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 12.81s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+---
+
+## Phiên 43 — 2027-01-01 17:31 (Cân đối padding trên/dưới thẻ rủi ro `FindingCard` khi thu gọn)
+
+### 1. Mục tiêu phiên
+- Khắc phục lỗi `CardHeader` của `@mtdd/ui` có `md:pb-0` làm thẻ rủi ro khi thu gọn bị lệch padding trên/dưới.
+
+### 2. Chi tiết thay đổi
+- **Sửa [`FindingCard.tsx`](file:///d:/LAW_WEB/frontend/src/components/FindingCard.tsx):** Ghi đè padding đối xứng `!p-3.5 md:!p-4` khi thu gọn và `!px-4 !pt-3.5 !pb-2` khi mở rộng.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 16.59s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
