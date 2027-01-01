@@ -73,13 +73,16 @@ export async function generateCompletion({
   const model = selectModel(config, quality);
 
   if (config.provider === 'gemini') {
-    return callGemini({ config, model, systemPrompt, messages, signal });
+    const res = await callGemini({ config, model, systemPrompt, messages, signal });
+    return { ...res, provider: config.provider };
   }
   if (config.provider === 'claude') {
-    return callClaude({ config, model, systemPrompt, messages, signal });
+    const res = await callClaude({ config, model, systemPrompt, messages, signal });
+    return { ...res, provider: config.provider };
   }
   if (config.provider === 'openai') {
-    return callOpenAI({ config, model, systemPrompt, messages, signal });
+    const res = await callOpenAI({ config, model, systemPrompt, messages, signal });
+    return { ...res, provider: config.provider };
   }
   throw new Error(`Unsupported provider: ${config.provider}`);
 }
@@ -99,13 +102,16 @@ export async function streamCompletion({
   const model = selectModel(config, quality);
 
   if (config.provider === 'gemini') {
-    return streamGemini({ config, model, systemPrompt, messages, onChunk, signal });
+    const res = await streamGemini({ config, model, systemPrompt, messages, onChunk, signal });
+    return { ...res, provider: config.provider };
   }
   if (config.provider === 'claude') {
-    return streamClaude({ config, model, systemPrompt, messages, onChunk, signal });
+    const res = await streamClaude({ config, model, systemPrompt, messages, onChunk, signal });
+    return { ...res, provider: config.provider };
   }
   if (config.provider === 'openai') {
-    return streamOpenAI({ config, model, systemPrompt, messages, onChunk, signal });
+    const res = await streamOpenAI({ config, model, systemPrompt, messages, onChunk, signal });
+    return { ...res, provider: config.provider };
   }
   throw new Error(`Unsupported provider: ${config.provider}`);
 }

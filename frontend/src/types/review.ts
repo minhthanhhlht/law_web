@@ -47,6 +47,8 @@ export interface ReviewMessage {
   id?: string;
   role: 'user' | 'assistant';
   content: string;
+  provider?: string;
+  model?: string;
   rag_log?: RagStep[];
   created_at?: string;
 }

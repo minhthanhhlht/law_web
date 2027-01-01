@@ -230,6 +230,8 @@ Khi trích dẫn văn bản pháp luật, hãy ghi rõ số hiệu văn bản (v
       stream_id: streamId,
       content: result.text,
       rag_log: ragSteps,
+      provider: result.provider,
+      model: result.model,
     });
     res.end();
   } catch (err) {

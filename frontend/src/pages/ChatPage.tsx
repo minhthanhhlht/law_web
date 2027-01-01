@@ -123,8 +123,18 @@ export function ChatPage() {
               return copy;
             });
           },
-          onFinal: async ({ content }) => {
+          onFinal: async ({ content, provider, model }) => {
             setProgressLabel('');
+            if (provider && model) {
+              setMessages((prev) => {
+                const copy = [...prev];
+                const last = copy[copy.length - 1];
+                if (last && last.role === 'assistant') {
+                  copy[copy.length - 1] = { ...last, provider, model };
+                }
+                return copy;
+              });
+            }
             refreshHistory(anonId);
             if (content) {
               try {
@@ -240,6 +250,11 @@ export function ChatPage() {
                   <ChatMessage
                     key={m.id || idx}
                     role={m.role}
+                    timestamp={
+                      m.provider && m.model
+                        ? `${m.provider.toUpperCase()} · ${m.model}`
+                        : undefined
+                    }
                     content={
                       m.role === 'assistant' ? (
                         <MarkdownContent content={m.content} />

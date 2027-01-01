@@ -144,7 +144,7 @@ export async function streamContractReview(
 
     sendSse(res, 'reasoning', { text: 'AI đang phân tích từng điều khoản hợp đồng...' });
 
-    await streamCompletion({
+    const completionResult = await streamCompletion({
       provider,
       quality,
       systemPrompt: buildReviewSystemPrompt(lawContextText, focusLaws),
@@ -234,6 +234,8 @@ export async function streamContractReview(
       stream_id: streamId,
       summary: summaryText,
       finding_list: findings,
+      provider: completionResult.provider,
+      model: completionResult.model,
     });
     res.end();
   } catch (err) {
@@ -329,7 +331,12 @@ Hãy trả lời ngắn gọn, chính xác, viện dẫn điều khoản và đi
       [session.id, result.text, JSON.stringify(ragSteps)]
     );
 
-    sendSse(res, 'finalResponse', { stream_id: streamId, content: result.text });
+    sendSse(res, 'finalResponse', {
+      stream_id: streamId,
+      content: result.text,
+      provider: result.provider,
+      model: result.model,
+    });
     res.end();
   } catch (err) {
     if (err.name === 'AbortError') {

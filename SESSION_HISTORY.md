@@ -811,3 +811,23 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.04s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+---
+
+## Phiên 46 — 2027-01-01 17:47 (Hiển thị trực tiếp tên Provider & Model thực tế trên mỗi câu trả lời AI)
+
+### 1. Mục tiêu phiên
+- Trả về tên `provider` và `model` thực tế đã thực thi từ API key trong SSE `finalResponse` và hiển thị trực tiếp trên giao diện Hỏi đáp pháp lý lẫn Rà soát hợp đồng.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`aiProviderService.js`](file:///d:/LAW_WEB/backend/src/services/aiProviderService.js): Trả thêm `provider` cùng `text`, `model` trong `generateCompletion` và `streamCompletion`.
+  - Sửa [`aiReviewService.js`](file:///d:/LAW_WEB/backend/src/services/aiReviewService.js) & [`aiChatService.js`](file:///d:/LAW_WEB/backend/src/services/aiChatService.js): Đính kèm `provider` và `model` vào event `finalResponse`.
+- **Frontend:**
+  - Sửa [`review.ts`](file:///d:/LAW_WEB/frontend/src/types/review.ts), [`chatApi.ts`](file:///d:/LAW_WEB/frontend/src/api/chatApi.ts), [`reviewApi.ts`](file:///d:/LAW_WEB/frontend/src/api/reviewApi.ts): Bổ sung `provider` & `model`.
+  - Sửa [`ChatPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ChatPage.tsx) & [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx): Hiển thị nhãn `PROVIDER · model` (VD: `GEMINI · gemini-2.5-flash`) trên từng câu trả lời AI và ở tiêu đề `Tóm tắt & Đánh giá tổng quan`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check` cho `aiProviderService.js`, `aiReviewService.js`, `aiChatService.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.71s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

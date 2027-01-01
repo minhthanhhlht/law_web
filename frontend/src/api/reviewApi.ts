@@ -172,7 +172,12 @@ export interface ReviewGenerateHandlers {
   onRagLog?: (steps: RagStep[]) => void;
   onSummary?: (summary: string) => void;
   onFinding?: (item: FindingItem) => void;
-  onFinal?: (data: { summary: string; finding_list: FindingItem[] }) => void;
+  onFinal?: (data: {
+    summary: string;
+    finding_list: FindingItem[];
+    provider?: string;
+    model?: string;
+  }) => void;
   onError?: (message: string) => void;
 }
 
@@ -205,6 +210,8 @@ export function streamReviewGenerate(
         handlers.onFinal?.({
           summary: String(obj.summary || ''),
           finding_list: (obj.finding_list as FindingItem[]) || [],
+          provider: obj.provider ? String(obj.provider) : undefined,
+          model: obj.model ? String(obj.model) : undefined,
         });
       } else if (event === 'error') {
         handlers.onError?.(String(obj.message || 'Lỗi phân tích AI'));
@@ -223,7 +230,7 @@ export function streamReviewChat(
   handlers: {
     onRagLog?: (steps: RagStep[], streamId?: string) => void;
     onDelta?: (delta: string) => void;
-    onFinal?: (content: string) => void;
+    onFinal?: (data: { content: string; provider?: string; model?: string }) => void;
     onError?: (message: string) => void;
   },
   signal?: AbortSignal
@@ -239,7 +246,11 @@ export function streamReviewChat(
       } else if (event === 'content') {
         handlers.onDelta?.(String(obj.delta || ''));
       } else if (event === 'finalResponse') {
-        handlers.onFinal?.(String(obj.content || ''));
+        handlers.onFinal?.({
+          content: String(obj.content || ''),
+          provider: obj.provider ? String(obj.provider) : undefined,
+          model: obj.model ? String(obj.model) : undefined,
+        });
       } else if (event === 'error') {
         handlers.onError?.(String(obj.message || 'Lỗi chat AI'));
       }

@@ -63,6 +63,10 @@ export function ReviewPage() {
   const [messages, setMessages] = useState<ReviewMessage[]>([]);
   const [ragSteps, setRagSteps] = useState<RagStep[]>([]);
   const [reasoningText, setReasoningText] = useState('');
+  const [reviewModelInfo, setReviewModelInfo] = useState<{
+    provider: string;
+    model: string;
+  } | null>(null);
 
   const [reviewing, setReviewing] = useState(false);
   const [chatting, setChatting] = useState(false);
@@ -192,8 +196,11 @@ export function ReviewPage() {
           onSummary: (summary) =>
             setSession((prev) => (prev ? { ...prev, summary } : prev)),
           onFinding: (item) => setFindings((prev) => [...prev, item]),
-          onFinal: ({ summary }) => {
+          onFinal: ({ summary, provider, model }) => {
             setSession((prev) => (prev ? { ...prev, summary } : prev));
+            if (provider && model) {
+              setReviewModelInfo({ provider, model });
+            }
             setReasoningText('');
             toast.success('Hoàn tất rà soát', 'AI đã phân tích xong toàn bộ hợp đồng.');
           },
@@ -251,6 +258,18 @@ export function ReviewPage() {
               }
               return copy;
             });
+          },
+          onFinal: ({ provider, model }) => {
+            if (provider && model) {
+              setMessages((prev) => {
+                const copy = [...prev];
+                const last = copy[copy.length - 1];
+                if (last && last.role === 'assistant') {
+                  copy[copy.length - 1] = { ...last, provider, model };
+                }
+                return copy;
+              });
+            }
           },
           onError: (msg) => toast.error('Lỗi chat AI', msg),
         },
@@ -527,7 +546,14 @@ export function ReviewPage() {
               {/* Tóm tắt nội dung & Đánh giá tổng quan */}
               {session.summary && (
                 <section className="space-y-2">
-                  <h2 className="text-lg font-bold tracking-tight">Tóm tắt &amp; Đánh giá tổng quan</h2>
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <h2 className="text-lg font-bold tracking-tight">Tóm tắt &amp; Đánh giá tổng quan</h2>
+                    {reviewModelInfo && (
+                      <Badge tone="slate">
+                        {reviewModelInfo.provider.toUpperCase()} · {reviewModelInfo.model}
+                      </Badge>
+                    )}
+                  </div>
                   <div className="text-zinc-700 dark:text-zinc-300">
                     <MarkdownContent content={session.summary} />
                   </div>
@@ -625,6 +651,11 @@ export function ReviewPage() {
                         <ChatMessage
                           key={m.id || idx}
                           role={m.role}
+                          timestamp={
+                            m.provider && m.model
+                              ? `${m.provider.toUpperCase()} · ${m.model}`
+                              : undefined
+                          }
                           content={
                             m.role === 'assistant' ? (
                               <MarkdownContent content={m.content} />

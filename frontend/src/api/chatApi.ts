@@ -24,6 +24,8 @@ export interface ChatMessageItem {
   id?: string;
   role: 'user' | 'assistant';
   content: string;
+  provider?: string;
+  model?: string;
   reasoning?: string;
   rag_log?: RagStep[];
   created_at?: string;
@@ -74,7 +76,13 @@ export async function streamLegalChatApi(
     onReasoning?: (text: string) => void;
     onRagLog?: (steps: RagStep[]) => void;
     onDelta?: (delta: string) => void;
-    onFinal?: (data: { conversation_id: string; content: string; rag_log: RagStep[] }) => void;
+    onFinal?: (data: {
+      conversation_id: string;
+      content: string;
+      rag_log: RagStep[];
+      provider?: string;
+      model?: string;
+    }) => void;
     onError?: (msg: string) => void;
   },
   signal?: AbortSignal
@@ -137,6 +145,8 @@ export async function streamLegalChatApi(
               conversation_id: String(obj.conversation_id || ''),
               content: String(obj.content || ''),
               rag_log: (obj.rag_log as RagStep[]) || [],
+              provider: obj.provider ? String(obj.provider) : undefined,
+              model: obj.model ? String(obj.model) : undefined,
             });
           } else if (currentEvent === 'error') {
             handlers.onError?.(String(obj.message || 'Lỗi AI'));
