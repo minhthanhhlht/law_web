@@ -1407,3 +1407,20 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 15.38s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 77 — 2027-01-01 22:44 (Nhận diện câu chào hỏi ngắn trong Phòng tranh biện AI)
+
+### 1. Mục tiêu phiên
+- Tránh việc người dùng chỉ gõ lời chào xã giao ngắn (`Xin chào`, `Hello`, `Cảm ơn`...) khi bật **Phòng tranh biện AI** nhưng cả 3 vai AI vẫn chạy tranh luận pháp lý dài dòng tốn token.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`aiDebateService.js`](file:///d:/LAW_WEB/backend/src/services/aiDebateService.js): Thêm `isCasualGreeting(topic)` cho `mode === 'chat'` để trả lời chào lại ngắn gọn 1 lượt và mời người dùng nhập tình huống pháp lý cụ thể.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check backend/src/services/aiDebateService.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 16.77s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

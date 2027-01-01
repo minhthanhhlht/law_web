@@ -66,6 +66,17 @@ export async function getDebateParticipants() {
   };
 }
 
+function isCasualGreeting(text) {
+  const clean = (text || '')
+    .toLowerCase()
+    .replace(/[!?.~,]+/g, '')
+    .trim();
+  if (!clean || clean.length > 40) return false;
+  return /^(xin chào|chào bạn|chào ai|chào|hello|hi|hey|alo|cảm ơn|thanks|thank you|ok|oke|okay|test|bạn là ai|bạn tên gì)$/.test(
+    clean
+  );
+}
+
 export async function streamMultiAiDebate(
   res,
   { topic, contextText = '', lawUnits = [], mode = 'chat', userId = null }
@@ -80,6 +91,37 @@ export async function streamMultiAiDebate(
 
   try {
     const participants = await getDebateParticipants();
+
+    // If user just sends a casual greeting in Debate Room, reply concisely once instead of running 3-round legal debate
+    if (mode === 'chat' && isCasualGreeting(topic)) {
+      sendSse(res, 'debate_stage', {
+        role: 'judge',
+        title: participants.judge.label,
+        provider: participants.judge.provider,
+      });
+      const greetRes = await streamCompletion({
+        provider: participants.judge.provider,
+        quality: participants.judge.quality,
+        systemPrompt:
+          'Bạn là Trợ lý Phòng tranh biện Pháp lý AI. Người dùng vừa chào hỏi ngắn. Hãy chào lại lịch sự trong 2 câu và mời họ nhập một tình huống hoặc điều khoản pháp lý cụ thể để 2 phe AI bắt đầu tranh luận.',
+        messages: [{ role: 'user', content: topic }],
+        signal: controller.signal,
+        usageMeta: { userId, feature: 'debate_chat', quality: participants.judge.quality },
+        onChunk: (delta) => sendSse(res, 'debate_delta', { role: 'judge', delta }),
+      });
+      sendSse(res, 'debate_done', {
+        rounds: [
+          {
+            role: 'judge',
+            title: participants.judge.label,
+            provider: greetRes.provider,
+            model: greetRes.model,
+            content: greetRes.text,
+          },
+        ],
+      });
+      return res.end();
+    }
     const lawContext = (lawUnits || [])
       .map((u) => `[${u.number} - ${u.title} | ${u.heading || u.article_no || ''}]: ${(u.content_text || '').slice(0, 500)}`)
       .join('\n\n');
