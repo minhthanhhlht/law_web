@@ -146,7 +146,7 @@ function extractAgencyFromText(text, type = '') {
     /NGÂN\s+HÀNG\s+NHÀ\s+NƯỚC\s+VIỆT\s+NAM/i,
     /TÒA\s+ÁN\s+NHÂN\s+DÂN\s+TỐI\s+CAO/i,
     /VIỆN\s+KIỂM\s+SÁT\s+NHÂN\s+DÂN\s+TỐI\s+CAO/i,
-    /(BỘ\s+[A-ZĐÂÊÔƠƯÀÁẢÃẠẮẰẲẴẶẤẦẨẪẬÈÉẺẼẸẾỀỂỄỆÌÍỈĨỊÒÓỎÕỌỐỒỔỖỘỚỜỞỠỢÙÚỦŨỤỨỪỬỮỰỲÝỶỸỴ\s]{3,45})/,
+    /(BỘ[ \t]+[A-ZĐÂÊÔƠƯÀÁẢÃẠẮẰẲẴẶẤẦẨẪẬÈÉẺẼẸẾỀỂỄỆÌÍỈĨỊÒÓỎÕỌỐỒỔỖỘỚỜỞỠỢÙÚỦŨỤỨỪỬỮỰỲÝỶỸỴ \t]{3,45})/,
   ];
   for (const re of agencyPatterns) {
     const m = head.match(re);
@@ -167,7 +167,7 @@ function extractTitleFromText(text, type = '', number = '', fallbackFileName = '
     .filter(Boolean);
 
   const typeIdx = lines.findIndex((l) =>
-    /^(BỘ\s+LUẬT|LUẬT|NGHỊ\s+ĐỊNH|THÔNG\s+TƯ|NGHỊ\s+QUYẾT|QUYẾT\s+ĐỊNH|CHỈ\s+THỊ)\b/i.test(l)
+    /^(BỘ\s+LUẬT|LUẬT|NGHỊ\s+ĐỊNH|THÔNG\s+TƯ|NGHỊ\s+QUYẾT|QUYẾT\s+ĐỊNH|CHỈ\s+THỊ)(?:\s|$|:)/i.test(l)
   );
   if (typeIdx !== -1) {
     const collected = [];
