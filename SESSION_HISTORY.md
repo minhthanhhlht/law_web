@@ -1185,3 +1185,19 @@
 - `node --check` cho `auth.js`, `authService.js`, `authRoutes.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 18.49s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 65 — 2027-01-01 21:42 (Đổi màu nút Lưu hồ sơ sang xanh)
+
+### 1. Mục tiêu phiên
+- Chuyển nút **Lưu hồ sơ** trên trang Hồ sơ & Cài đặt tài khoản sang màu xanh dương nổi bật.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Frontend:**
+  - Sửa [`SettingsPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/SettingsPage.tsx): Thêm class `!bg-blue-600 hover:!bg-blue-700 !text-white !border-blue-600` cho nút `Lưu hồ sơ`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 12.17s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

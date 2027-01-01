@@ -198,7 +198,11 @@ export function SettingsPage() {
                 placeholder="Lĩnh vực phụ trách hoặc ghi chú ngắn..."
               />
             </Field>
-            <Button type="submit" loading={savingProfile}>
+            <Button
+              type="submit"
+              loading={savingProfile}
+              className="!bg-blue-600 hover:!bg-blue-700 !text-white !border-blue-600"
+            >
               Lưu hồ sơ
             </Button>
           </form>
