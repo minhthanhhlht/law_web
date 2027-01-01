@@ -9,13 +9,20 @@ import {
   Field,
   Textarea,
 } from '@mtdd/ui';
-import type { FindingItem, ProposedEdit } from '../types/review';
+import type { FindingItem, ProposedEdit, RiskLevel } from '../types/review';
 
 interface FindingCardProps {
   finding: FindingItem;
   readOnly?: boolean;
   isActive?: boolean;
   onLocate?: (finding: FindingItem) => void;
+  onSelectSnippet?: (snippet: {
+    itemIndex: number;
+    text: string;
+    page: number;
+    riskLevel: RiskLevel;
+    autoScroll: boolean;
+  }) => void;
   onSaveProposal?: (itemIndex: number, edits: ProposedEdit[]) => Promise<void>;
 }
 
@@ -24,6 +31,7 @@ export function FindingCard({
   readOnly = false,
   isActive = false,
   onLocate,
+  onSelectSnippet,
   onSaveProposal,
 }: FindingCardProps) {
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
@@ -64,8 +72,27 @@ export function FindingCard({
     }
   }
 
+  const defaultPage = finding.location?.[0]?.page || 1;
+  const defaultText = finding.location?.[0]?.text || finding.de_xuat_sua?.[0]?.van_ban_goc || '';
+
   return (
-    <Card className={isActive ? 'ring-2 ring-blue-500' : undefined}>
+    <Card
+      className={`transition cursor-pointer ${
+        isActive ? 'ring-2 ring-blue-500' : 'hover:border-blue-400/70'
+      }`}
+      onClick={() => onLocate?.(finding)}
+      onMouseEnter={() => {
+        if (defaultText && onSelectSnippet) {
+          onSelectSnippet({
+            itemIndex: finding.item_index,
+            text: defaultText,
+            page: defaultPage,
+            riskLevel: finding.muc_do,
+            autoScroll: false,
+          });
+        }
+      }}
+    >
       <CardHeader>
         <div className="flex items-start justify-between gap-2">
           <div className="space-y-1">
@@ -77,9 +104,16 @@ export function FindingCard({
             </div>
             <CardTitle className="text-base">{finding.tieu_de}</CardTitle>
           </div>
-          {finding.location?.length > 0 && onLocate && (
-            <Button size="sm" variant="soft" onClick={() => onLocate(finding)}>
-              Xem vị trí (Tr.{finding.location[0].page || 1})
+          {(finding.location?.length > 0 || defaultText) && onLocate && (
+            <Button
+              size="sm"
+              variant="soft"
+              onClick={(e) => {
+                e.stopPropagation();
+                onLocate(finding);
+              }}
+            >
+              Xem vị trí (Tr.{defaultPage})
             </Button>
           )}
         </div>
@@ -131,7 +165,37 @@ export function FindingCard({
                   </div>
                 </div>
               ) : (
-                <div key={idx} className="rounded-lg border p-2.5 space-y-1.5 text-xs">
+                <div
+                  key={idx}
+                  onMouseEnter={(e) => {
+                    e.stopPropagation();
+                    const snippetText = edit.van_ban_goc || defaultText;
+                    if (snippetText && onSelectSnippet) {
+                      onSelectSnippet({
+                        itemIndex: finding.item_index,
+                        text: snippetText,
+                        page: defaultPage,
+                        riskLevel: finding.muc_do,
+                        autoScroll: false,
+                      });
+                    }
+                  }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const snippetText = edit.van_ban_goc || defaultText;
+                    if (snippetText && onSelectSnippet) {
+                      onSelectSnippet({
+                        itemIndex: finding.item_index,
+                        text: snippetText,
+                        page: defaultPage,
+                        riskLevel: finding.muc_do,
+                        autoScroll: true,
+                      });
+                    }
+                  }}
+                  title="Bấm hoặc trỏ chuột để xem vị trí trong tài liệu"
+                  className="rounded-lg border p-2.5 space-y-1.5 text-xs hover:border-blue-400 hover:bg-blue-500/5 transition cursor-pointer"
+                >
                   {edit.van_ban_goc && (
                     <div className="text-red-600 dark:text-red-400 line-through">
                       {edit.van_ban_goc}
@@ -149,7 +213,8 @@ export function FindingCard({
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => {
+                        onClick={(e) => {
+                          e.stopPropagation();
                           setDraftEdit({ ...edit });
                           setEditingIdx(idx);
                         }}
@@ -160,7 +225,10 @@ export function FindingCard({
                         size="sm"
                         variant="ghost"
                         disabled={saving}
-                        onClick={() => handleDelete(idx)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDelete(idx);
+                        }}
                       >
                         Xóa
                       </Button>

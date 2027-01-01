@@ -14,6 +14,7 @@ export interface ActiveHighlight {
   page: number;
   text: string;
   riskLevel: RiskLevel;
+  autoScroll?: boolean;
 }
 
 interface HighlightBox {
@@ -80,7 +81,9 @@ export function PdfHighlightViewer({
     setCurrentPage(targetPage);
 
     if (pdfDoc) {
-      pageRefs.current[targetPage]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (activeHighlight.autoScroll !== false) {
+        pageRefs.current[targetPage]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
       return;
     }
 
@@ -115,13 +118,17 @@ export function PdfHighlightViewer({
           }
         });
         if (firstMatch) {
-          (firstMatch as HTMLElement).scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (activeHighlight.autoScroll !== false) {
+            (firstMatch as HTMLElement).scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
           return;
         }
       }
     }
 
-    pageRefs.current[targetPage]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (activeHighlight.autoScroll !== false) {
+      pageRefs.current[targetPage]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
   }, [activeHighlight, pdfDoc]);
 
   const highlightColor =

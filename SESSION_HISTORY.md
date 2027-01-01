@@ -639,3 +639,19 @@
 - `node --check` cho `documentService.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 12.96s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+---
+
+## Phiên 35 — 2027-01-01 17:07 (Tự động highlight điều khoản khi trỏ chuột hoặc chọn đề xuất chỉnh sửa)
+
+### 1. Mục tiêu phiên
+- Cho phép người dùng chỉ cần trỏ chuột (hover) hoặc bấm chọn vào thẻ rủi ro / từng khối **Đề xuất chỉnh sửa** để highlight trực tiếp đoạn `van_ban_goc` / `location` tương ứng bên tài liệu hợp đồng.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Sửa [`PdfHighlightViewer.tsx`](file:///d:/LAW_WEB/frontend/src/components/PdfHighlightViewer.tsx):** Thêm cờ `autoScroll` vào `ActiveHighlight` (hover chỉ tô sáng không gây giật trang; click chọn sẽ tô sáng và cuộn mượt tới vị trí).
+- **Sửa [`FindingCard.tsx`](file:///d:/LAW_WEB/frontend/src/components/FindingCard.tsx):** Bổ sung prop `onSelectSnippet`, gắn sự kiện `onMouseEnter` & `onClick` cho cả thẻ `FindingCard` lẫn từng khối đề xuất `de_xuat_sua` (ưu tiên highlight theo `edit.van_ban_goc`).
+- **Sửa [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx) & [`SharedReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/SharedReviewPage.tsx):** Truyền `onSelectSnippet` vào `FindingCard`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.23s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

@@ -70,6 +70,14 @@ export function SharedReviewPage() {
               key={f.item_index}
               finding={f}
               readOnly
+              onSelectSnippet={(snippet) => {
+                setActiveHighlight({
+                  page: snippet.page,
+                  text: snippet.text,
+                  riskLevel: snippet.riskLevel,
+                  autoScroll: snippet.autoScroll,
+                });
+              }}
               onLocate={(item) => {
                 const loc = item.location?.[0];
                 if (loc) {
@@ -77,6 +85,7 @@ export function SharedReviewPage() {
                     page: loc.page || 1,
                     text: loc.text || '',
                     riskLevel: item.muc_do,
+                    autoScroll: true,
                   });
                 }
               }}

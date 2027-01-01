@@ -417,6 +417,17 @@ export function ReviewPage() {
                       finding={f}
                       isActive={activeFindingIdx === f.item_index}
                       onLocate={handleLocateFinding}
+                      onSelectSnippet={(snippet) => {
+                        if (snippet.autoScroll) {
+                          setActiveFindingIdx(snippet.itemIndex);
+                        }
+                        setActiveHighlight({
+                          page: snippet.page,
+                          text: snippet.text,
+                          riskLevel: snippet.riskLevel,
+                          autoScroll: snippet.autoScroll,
+                        });
+                      }}
                       onSaveProposal={handleSaveProposal}
                     />
                   ))
