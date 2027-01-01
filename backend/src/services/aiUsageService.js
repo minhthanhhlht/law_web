@@ -34,12 +34,16 @@ export async function getAiUsageAnalytics({ days = 30, provider = '', page = 1, 
 
   const params = [safeDays];
   let providerWhere = '';
+  let todayProviderWhere = '';
+  let todayParams = [];
   if (provider && provider !== 'all') {
     params.push(provider);
-    providerWhere = `AND l.provider = $${params.length}`;
+    providerWhere = `AND l.provider = $${params.length}::text`;
+    todayProviderWhere = 'AND l.provider = $1::text';
+    todayParams = [provider];
   }
 
-  const baseWhere = `WHERE l.created_at >= NOW() - ($1 || ' days')::INTERVAL ${providerWhere}`;
+  const baseWhere = `WHERE l.created_at >= NOW() - MAKE_INTERVAL(days => $1::int) ${providerWhere}`;
 
   const [summaryRes, todayRes, byModelRes, byFeatureRes, byDayRes, countRes, logsRes] = await Promise.all([
     query(
@@ -55,8 +59,8 @@ export async function getAiUsageAnalytics({ days = 30, provider = '', page = 1, 
       `SELECT COALESCE(SUM(l.total_tokens), 0)::bigint AS today_tokens,
               COUNT(*)::int AS today_requests
        FROM ai_usage_logs l
-       WHERE l.created_at >= DATE_TRUNC('day', NOW()) ${providerWhere}`,
-      provider && provider !== 'all' ? [provider] : []
+       WHERE l.created_at >= DATE_TRUNC('day', NOW()) ${todayProviderWhere}`,
+      todayParams
     ),
     query(
       `SELECT l.provider, l.model,

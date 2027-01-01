@@ -1201,3 +1201,20 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 12.17s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 66 — 2027-01-01 21:44 (Khắc phục lỗi SQL `could not determine data type of parameter $1` ở trang Phân tích Token)
+
+### 1. Mục tiêu phiên
+- Sửa lỗi truy vấn PostgreSQL ở `getAiUsageAnalytics` khi tải trang **Phân tích Token**.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`aiUsageService.js`](file:///d:/LAW_WEB/backend/src/services/aiUsageService.js): Thay `($1 || ' days')::INTERVAL` bằng `MAKE_INTERVAL(days => $1::int)` và tách riêng tham số `$1::text` cho truy vấn `todayRes` khi lọc theo `provider`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- Test trực tiếp `getAiUsageAnalytics({ days: 30, provider: 'all' })` và `{ days: 7, provider: 'gemini' }` trên PostgreSQL → pass sạch lỗi.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.08s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
