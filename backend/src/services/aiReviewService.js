@@ -290,6 +290,18 @@ export async function streamContractChat(
        LIMIT 20`,
       [session.id]
     );
+
+    const sanitizedMessages = [];
+    for (const m of historyRes.rows) {
+      const text = (m.content || '').trim();
+      if (!text) continue;
+      const last = sanitizedMessages[sanitizedMessages.length - 1];
+      if (last && last.role === m.role) {
+        last.content = `${last.content}\n\n${text}`;
+      } else {
+        sanitizedMessages.push({ role: m.role, content: text });
+      }
+    }
     const findingsRes = await query(
       `SELECT tieu_de, muc_do, bo_phan, noi_dung_phan_tich
        FROM review_findings
@@ -318,7 +330,7 @@ Hãy trả lời ngắn gọn, chính xác, viện dẫn điều khoản và đi
       provider,
       quality,
       systemPrompt,
-      messages: historyRes.rows.map((m) => ({ role: m.role, content: m.content })),
+      messages: sanitizedMessages,
       signal: controller.signal,
       onChunk: (delta) => {
         sendSse(res, 'content', { delta });
@@ -342,6 +354,7 @@ Hãy trả lời ngắn gọn, chính xác, viện dẫn điều khoản và đi
     if (err.name === 'AbortError') {
       sendSse(res, 'stopped', { message: 'Chat stream stopped' });
     } else {
+      console.error('[aiReviewService] Chat stream error:', err.message);
       sendSse(res, 'error', { message: err.message || 'Chat stream failed' });
     }
     res.end();

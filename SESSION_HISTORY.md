@@ -846,3 +846,21 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 16.43s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+---
+
+## Phiên 48 — 2027-01-01 17:54 (Khắc phục lỗi không trả lời / bong bóng rỗng khi đổi model hoặc có tin nhắn trùng role)
+
+### 1. Mục tiêu phiên
+- Khắc phục lỗi gửi câu hỏi tiếp theo sau khi đổi model AI bị ra bong bóng trắng rỗng do lịch sử chat chứa tin nhắn rỗng/trùng role liên tiếp hoặc lỗi từ provider không hiển thị rõ trong khung chat.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`aiReviewService.js`](file:///d:/LAW_WEB/backend/src/services/aiReviewService.js) & [`aiChatService.js`](file:///d:/LAW_WEB/backend/src/services/aiChatService.js): Lọc bỏ tin nhắn rỗng và tự động gộp các tin nhắn cùng `role` liên tiếp trước khi gửi sang Gemini/Claude/OpenAI; log chi tiết lỗi stream ra console server.
+- **Frontend:**
+  - Sửa [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx) & [`ChatPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ChatPage.tsx): Luôn ẩn bong bóng `assistant` rỗng và hiển thị thông báo lỗi cụ thể (`⚠️ Lỗi AI: ...`) ngay trong khung chat nếu provider trả về lỗi.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check` cho `aiReviewService.js` & `aiChatService.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 16.39s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

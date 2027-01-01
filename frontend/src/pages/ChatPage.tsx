@@ -145,7 +145,17 @@ export function ChatPage() {
               }
             }
           },
-          onError: (msg) => toast.error('Lỗi AI Hỏi đáp', msg),
+          onError: (msg) => {
+            setMessages((prev) => {
+              const copy = [...prev];
+              const last = copy[copy.length - 1];
+              if (last && last.role === 'assistant' && !last.content) {
+                copy[copy.length - 1] = { ...last, content: `⚠️ Lỗi AI: ${msg}` };
+              }
+              return copy;
+            });
+            toast.error('Lỗi AI Hỏi đáp', msg);
+          },
         },
         controller.signal
       );
@@ -243,7 +253,7 @@ export function ChatPage() {
               />
             ) : (
               messages.map((m, idx) => {
-                if (streaming && m.role === 'assistant' && !m.content) {
+                if (m.role === 'assistant' && !m.content) {
                   return null;
                 }
                 return (

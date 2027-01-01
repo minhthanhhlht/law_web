@@ -186,6 +186,18 @@ export async function streamLegalChat(
       [convId, assistantMessageId]
     );
 
+    const sanitizedMessages = [];
+    for (const m of historyRes.rows) {
+      const text = (m.content || '').trim();
+      if (!text) continue;
+      const last = sanitizedMessages[sanitizedMessages.length - 1];
+      if (last && last.role === m.role) {
+        last.content = `${last.content}\n\n${text}`;
+      } else {
+        sanitizedMessages.push({ role: m.role, content: text });
+      }
+    }
+
     const modeHint =
       answerMode === 'fast'
         ? 'Trả lời ngắn gọn, súc tích, đi thẳng vào kết luận và điều luật.'
@@ -209,7 +221,7 @@ Khi trích dẫn văn bản pháp luật, hãy ghi rõ số hiệu văn bản (v
     const result = await streamCompletion({
       quality,
       systemPrompt,
-      messages: historyRes.rows.map((m) => ({ role: m.role, content: m.content })),
+      messages: sanitizedMessages,
       signal: controller.signal,
       onChunk: (delta) => {
         sendSse(res, 'content', { content: delta });

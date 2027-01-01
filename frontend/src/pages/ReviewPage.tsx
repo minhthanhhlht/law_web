@@ -271,7 +271,17 @@ export function ReviewPage() {
               });
             }
           },
-          onError: (msg) => toast.error('Lỗi chat AI', msg),
+          onError: (msg) => {
+            setMessages((prev) => {
+              const copy = [...prev];
+              const last = copy[copy.length - 1];
+              if (last && last.role === 'assistant' && !last.content) {
+                copy[copy.length - 1] = { ...last, content: `⚠️ Lỗi AI: ${msg}` };
+              }
+              return copy;
+            });
+            toast.error('Lỗi chat AI', msg);
+          },
         },
         controller.signal
       );
@@ -644,7 +654,7 @@ export function ReviewPage() {
                   <h3 className="text-sm font-semibold">Hỏi đáp tiếp về hợp đồng</h3>
                   <div className="space-y-2">
                     {messages.map((m, idx) => {
-                      if (chatting && m.role === 'assistant' && !m.content) {
+                      if (m.role === 'assistant' && !m.content) {
                         return null;
                       }
                       return (
