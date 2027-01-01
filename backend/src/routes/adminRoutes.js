@@ -11,7 +11,7 @@ import {
   updateAiSetting,
   updateUserByAdmin,
 } from '../services/adminService.js';
-import { testProviderConnection } from '../services/aiProviderService.js';
+import { listProviderModels, testProviderConnection } from '../services/aiProviderService.js';
 import {
   convertDocToPdf,
   extractDocxPages,
@@ -84,11 +84,23 @@ router.put('/ai-settings/:provider', async (req, res, next) => {
   }
 });
 
-router.post('/ai-settings/:provider/test', async (req, res, next) => {
+router.post('/ai-settings/:provider/test', async (req, res) => {
   try {
     const { provider } = req.params;
-    const result = await testProviderConnection(provider);
+    const apiKey = typeof req.body?.api_key === 'string' ? req.body.api_key : null;
+    const result = await testProviderConnection(provider, apiKey);
     res.json(result);
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+router.post('/ai-settings/:provider/models', async (req, res) => {
+  try {
+    const { provider } = req.params;
+    const apiKey = typeof req.body?.api_key === 'string' ? req.body.api_key : null;
+    const models = await listProviderModels(provider, apiKey);
+    res.json({ ok: true, items: models });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
   }

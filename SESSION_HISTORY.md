@@ -533,3 +533,23 @@
 ### 2. Chi tiết thay đổi
 - **Sửa [`AGENTS.md`](file:///d:/LAW_WEB/AGENTS.md):** Thêm quy tắc tại mục 5 về việc tự động `git add -A`, `git commit` và `git push origin main` sau mọi chỉnh sửa.
 - **Khởi tạo Git:** `git init -b main`, gắn remote `origin https://github.com/minhthanhhlht/law_web.git` (loại trừ `.env`, `node_modules`, `dist`, `backend/storage` qua `.gitignore`).
+
+---
+
+## Phiên 29 — 2027-01-01 16:41 (Tự động tải & chọn Model tương ứng theo API Key trên Admin Dashboard)
+
+### 1. Mục tiêu phiên
+- Cho phép hệ thống tự động lấy danh sách model thực tế từ API key của **Gemini**, **Claude**, **OpenAI** sau khi Test kết nối thành công (hoặc khi đã có key) để Admin chọn trực tiếp trong dropdown.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`aiProviderService.js`](file:///d:/LAW_WEB/backend/src/services/aiProviderService.js): Thêm `listProviderModels(providerName, apiKeyOverride)` gọi API danh sách model của Gemini (`v1beta/models`), Claude (`v1/models`) và OpenAI (`v1/models`); cập nhật `testProviderConnection` hỗ trợ test trực tiếp key mới nhập và trả về kèm danh sách `models`.
+  - Sửa [`adminRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/adminRoutes.js): Cập nhật `POST /api/admin/ai-settings/:provider/test` (nhận `api_key` tùy chọn) và thêm `POST /api/admin/ai-settings/:provider/models`.
+- **Frontend:**
+  - Sửa [`adminApi.ts`](file:///d:/LAW_WEB/frontend/src/api/adminApi.ts): Cập nhật `testAiSettingApi` trả về `models` và thêm `fetchAiModelsApi`.
+  - Sửa [`AdminDashboardPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/AdminDashboardPage.tsx): Tự động tải danh sách model cho các provider đã có key hoặc ngay sau khi Test thành công; chuyển ô **Model Cơ bản** và **Model Nâng cao** sang `Select searchable` khi có danh sách model.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check` cho `aiProviderService.js` & `adminRoutes.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.04s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000` và đẩy code lên `origin/main`.

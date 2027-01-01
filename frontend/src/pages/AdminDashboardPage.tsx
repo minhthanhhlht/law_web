@@ -23,6 +23,7 @@ import {
 } from '@mtdd/ui';
 import {
   createAdminUserApi,
+  fetchAiModelsApi,
   getAdminLawsApi,
   getAdminUsersApi,
   getAiSettingsApi,
@@ -30,6 +31,7 @@ import {
   updateAdminUserApi,
   updateAiSettingApi,
   uploadAdminLawApi,
+  type AiModelOption,
   type AiProviderConfig,
   type AiProviderName,
   type LawDocumentItem,
@@ -50,6 +52,7 @@ export function AdminDashboardPage() {
 
   const [aiItems, setAiItems] = useState<AiProviderConfig[]>([]);
   const [apiKeys, setApiKeys] = useState<Record<string, string>>({});
+  const [providerModels, setProviderModels] = useState<Record<string, AiModelOption[]>>({});
   const [savingProvider, setSavingProvider] = useState<string | null>(null);
   const [testingProvider, setTestingProvider] = useState<string | null>(null);
 
@@ -86,6 +89,18 @@ export function AdminDashboardPage() {
       setAiItems(aiRes.items);
       setUsers(usersRes.items);
       setLaws(lawsRes.items);
+
+      for (const item of aiRes.items) {
+        if (item.has_api_key) {
+          fetchAiModelsApi(item.provider)
+            .then((mRes) => {
+              if (mRes.items?.length) {
+                setProviderModels((prev) => ({ ...prev, [item.provider]: mRes.items }));
+              }
+            })
+            .catch(() => {});
+        }
+      }
     } catch (err) {
       toast.error('Lỗi tải dữ liệu Admin', err instanceof Error ? err.message : 'Thất bại');
     }
@@ -130,8 +145,16 @@ export function AdminDashboardPage() {
   async function handleTestProvider(provider: AiProviderName) {
     setTestingProvider(provider);
     try {
-      const res = await testAiSettingApi(provider);
-      toast.success('Kết nối thành công', `${PROVIDER_LABELS[provider]}: ${res.sample || 'OK'}`);
+      const res = await testAiSettingApi(provider, apiKeys[provider]);
+      if (res.models && res.models.length > 0) {
+        setProviderModels((prev) => ({ ...prev, [provider]: res.models! }));
+      }
+      toast.success(
+        'Kết nối thành công',
+        `${PROVIDER_LABELS[provider]}: ${res.sample || 'OK'}${
+          res.models?.length ? ` · Đã tải ${res.models.length} model` : ''
+        }`
+      );
     } catch (err) {
       toast.error('Kết nối thất bại', err instanceof Error ? err.message : 'Kiểm tra lại API Key');
     } finally {
@@ -293,19 +316,53 @@ export function AdminDashboardPage() {
                 </Field>
 
                 <Field label="Model Cơ bản (Basic)">
-                  <Input
-                    value={item.model_basic}
-                    onChange={(e) => updateLocalAi(item.provider, { model_basic: e.target.value })}
-                  />
+                  {providerModels[item.provider]?.length ? (
+                    <Select
+                      searchable
+                      searchPlaceholder="Tìm model..."
+                      value={item.model_basic}
+                      onChange={(val) => updateLocalAi(item.provider, { model_basic: val })}
+                      options={
+                        providerModels[item.provider].some((m) => m.value === item.model_basic)
+                          ? providerModels[item.provider]
+                          : [
+                              { value: item.model_basic, label: item.model_basic },
+                              ...providerModels[item.provider],
+                            ]
+                      }
+                    />
+                  ) : (
+                    <Input
+                      value={item.model_basic}
+                      onChange={(e) => updateLocalAi(item.provider, { model_basic: e.target.value })}
+                    />
+                  )}
                 </Field>
 
                 <Field label="Model Nâng cao (Advanced)">
-                  <Input
-                    value={item.model_advanced}
-                    onChange={(e) =>
-                      updateLocalAi(item.provider, { model_advanced: e.target.value })
-                    }
-                  />
+                  {providerModels[item.provider]?.length ? (
+                    <Select
+                      searchable
+                      searchPlaceholder="Tìm model..."
+                      value={item.model_advanced}
+                      onChange={(val) => updateLocalAi(item.provider, { model_advanced: val })}
+                      options={
+                        providerModels[item.provider].some((m) => m.value === item.model_advanced)
+                          ? providerModels[item.provider]
+                          : [
+                              { value: item.model_advanced, label: item.model_advanced },
+                              ...providerModels[item.provider],
+                            ]
+                      }
+                    />
+                  ) : (
+                    <Input
+                      value={item.model_advanced}
+                      onChange={(e) =>
+                        updateLocalAi(item.provider, { model_advanced: e.target.value })
+                      }
+                    />
+                  )}
                 </Field>
 
                 <div className="grid grid-cols-2 gap-2">

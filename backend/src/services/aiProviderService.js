@@ -110,14 +110,93 @@ export async function streamCompletion({
   throw new Error(`Unsupported provider: ${config.provider}`);
 }
 
-export async function testProviderConnection(providerName) {
-  const result = await generateCompletion({
-    provider: providerName,
-    quality: 'basic',
-    systemPrompt: 'You are a health check assistant.',
-    messages: [{ role: 'user', content: 'Reply with OK in one word.' }],
-  });
-  return { ok: true, provider: providerName, sample: result.text.slice(0, 100) };
+export async function listProviderModels(providerName, apiKeyOverride = null) {
+  const config = await getProviderConfig(providerName);
+  const apiKey = apiKeyOverride?.trim() || config.apiKey;
+  if (!apiKey) {
+    throw new Error(`Missing API key for provider "${providerName}".`);
+  }
+
+  if (providerName === 'gemini') {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url);
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data?.error?.message || `Gemini models error (${res.status})`);
+    }
+    return (data.models || [])
+      .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+      .map((m) => ({
+        value: String(m.name || '').replace(/^models\//, ''),
+        label: m.displayName ? `${m.displayName} (${String(m.name || '').replace(/^models\//, '')})` : String(m.name || '').replace(/^models\//, ''),
+      }))
+      .filter((m) => m.value);
+  }
+
+  if (providerName === 'claude') {
+    const res = await fetch('https://api.anthropic.com/v1/models', {
+      headers: {
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+      },
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data?.error?.message || `Claude models error (${res.status})`);
+    }
+    return (data.data || []).map((m) => ({
+      value: m.id,
+      label: m.display_name ? `${m.display_name} (${m.id})` : m.id,
+    }));
+  }
+
+  if (providerName === 'openai') {
+    const res = await fetch('https://api.openai.com/v1/models', {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data?.error?.message || `OpenAI models error (${res.status})`);
+    }
+    return (data.data || [])
+      .map((m) => String(m.id || ''))
+      .filter(
+        (id) =>
+          /^(gpt-|o[1-9]|chatgpt-)/.test(id) &&
+          !/(embedding|tts|whisper|dall-e|audio|realtime|transcribe|moderation)/i.test(id)
+      )
+      .sort()
+      .map((id) => ({ value: id, label: id }));
+  }
+
+  throw new Error(`Unsupported provider: ${providerName}`);
+}
+
+export async function testProviderConnection(providerName, apiKeyOverride = null) {
+  const config = await getProviderConfig(providerName);
+  const effectiveKey = apiKeyOverride?.trim() || config.apiKey;
+  if (!effectiveKey) {
+    throw new Error(`Missing API key for provider "${config.provider}".`);
+  }
+
+  const effectiveConfig = { ...config, apiKey: effectiveKey };
+  const model = selectModel(effectiveConfig, 'basic');
+  const systemPrompt = 'You are a health check assistant.';
+  const messages = [{ role: 'user', content: 'Reply with OK in one word.' }];
+
+  let result;
+  if (effectiveConfig.provider === 'gemini') {
+    result = await callGemini({ config: effectiveConfig, model, systemPrompt, messages });
+  } else if (effectiveConfig.provider === 'claude') {
+    result = await callClaude({ config: effectiveConfig, model, systemPrompt, messages });
+  } else if (effectiveConfig.provider === 'openai') {
+    result = await callOpenAI({ config: effectiveConfig, model, systemPrompt, messages });
+  } else {
+    throw new Error(`Unsupported provider: ${effectiveConfig.provider}`);
+  }
+
+  const models = await listProviderModels(providerName, effectiveKey).catch(() => []);
+  return { ok: true, provider: providerName, sample: result.text.slice(0, 100), models };
 }
 
 async function callGemini({ config, model, systemPrompt, messages, signal }) {

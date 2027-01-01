@@ -50,12 +50,37 @@ export function updateAiSettingApi(
   });
 }
 
+export interface AiModelOption {
+  value: string;
+  label: string;
+}
+
 export function testAiSettingApi(
-  provider: AiProviderName
-): Promise<{ ok: boolean; provider: string; sample?: string; error?: string }> {
-  return apiRequest<{ ok: boolean; provider: string; sample?: string; error?: string }>(
-    `/api/admin/ai-settings/${provider}/test`,
-    { method: 'POST' }
+  provider: AiProviderName,
+  apiKey?: string
+): Promise<{ ok: boolean; provider: string; sample?: string; models?: AiModelOption[]; error?: string }> {
+  return apiRequest<{
+    ok: boolean;
+    provider: string;
+    sample?: string;
+    models?: AiModelOption[];
+    error?: string;
+  }>(`/api/admin/ai-settings/${provider}/test`, {
+    method: 'POST',
+    body: JSON.stringify(apiKey?.trim() ? { api_key: apiKey.trim() } : {}),
+  });
+}
+
+export function fetchAiModelsApi(
+  provider: AiProviderName,
+  apiKey?: string
+): Promise<{ ok: boolean; items: AiModelOption[] }> {
+  return apiRequest<{ ok: boolean; items: AiModelOption[] }>(
+    `/api/admin/ai-settings/${provider}/models`,
+    {
+      method: 'POST',
+      body: JSON.stringify(apiKey?.trim() ? { api_key: apiKey.trim() } : {}),
+    }
   );
 }
 
