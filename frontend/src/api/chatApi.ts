@@ -65,6 +65,23 @@ export function toggleChatPinApi(
   });
 }
 
+export function renameChatApi(
+  id: string,
+  anonymousId: string,
+  title: string
+): Promise<{ item: ChatConversationSummary }> {
+  return apiRequest(`/api/chat/${id}/title`, {
+    method: 'PATCH',
+    body: JSON.stringify({ anonymous_id: anonymousId, title }),
+  });
+}
+
+export function deleteChatApi(id: string, anonymousId: string): Promise<{ ok: boolean; id: string }> {
+  return apiRequest(`/api/chat/${id}?anonymous_id=${encodeURIComponent(anonymousId)}`, {
+    method: 'DELETE',
+  });
+}
+
 export function resolveCitationsApi(texts: string[]): Promise<{ items: CitationItem[] }> {
   return apiRequest('/api/law/citations', {
     method: 'POST',

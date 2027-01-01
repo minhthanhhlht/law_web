@@ -377,6 +377,37 @@ router.patch('/:conversationId/pin', requireAuth, async (req, res, next) => {
   }
 });
 
+router.patch('/:conversationId/title', requireAuth, async (req, res, next) => {
+  try {
+    const { conversationId } = req.params;
+    const title = String(req.body?.title || '').trim();
+    if (!title || title.length > 200) {
+      return res.status(400).json({ error: 'Tên phiên rà soát phải từ 1 đến 200 ký tự' });
+    }
+    const sessionRes = await query(
+      'SELECT id, user_id FROM review_sessions WHERE id = $1',
+      [conversationId]
+    );
+    if (sessionRes.rowCount === 0) {
+      return res.status(404).json({ error: 'Session not found' });
+    }
+    const session = sessionRes.rows[0];
+    if (session.user_id !== req.user.id && !isAdminRole(req.user.role)) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+    const updated = await query(
+      `UPDATE review_sessions
+       SET title = $1, updated_at = NOW()
+       WHERE id = $2
+       RETURNING id, title, original_filename, quality, summary, is_pinned, created_at, updated_at`,
+      [title, conversationId]
+    );
+    return res.json({ item: updated.rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/file/:conversationId', requireAuth, async (req, res, next) => {
   try {
     const { conversationId } = req.params;

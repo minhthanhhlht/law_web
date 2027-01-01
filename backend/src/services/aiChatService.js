@@ -67,6 +67,44 @@ export async function toggleChatConversationPin({ user, anonymousId, conversatio
   return updated.rows[0];
 }
 
+export async function renameChatConversation({ user, anonymousId, conversationId, title }) {
+  const convRes = await query('SELECT id, user_id, anonymous_id FROM chat_conversations WHERE id = $1', [conversationId]);
+  if (convRes.rowCount === 0) return null;
+  const conv = convRes.rows[0];
+  const isOwner =
+    (user?.id && conv.user_id === user.id) ||
+    (anonymousId && conv.anonymous_id === anonymousId);
+  if (!isOwner) {
+    const err = new Error('Access denied');
+    err.status = 403;
+    throw err;
+  }
+  const updated = await query(
+    `UPDATE chat_conversations
+     SET title = $1, updated_at = NOW()
+     WHERE id = $2
+     RETURNING id, title, answer_mode, quality, is_pinned, created_at, updated_at`,
+    [title.trim(), conversationId]
+  );
+  return updated.rows[0];
+}
+
+export async function deleteChatConversation({ user, anonymousId, conversationId }) {
+  const convRes = await query('SELECT id, user_id, anonymous_id FROM chat_conversations WHERE id = $1', [conversationId]);
+  if (convRes.rowCount === 0) return false;
+  const conv = convRes.rows[0];
+  const isOwner =
+    (user?.id && conv.user_id === user.id) ||
+    (anonymousId && conv.anonymous_id === anonymousId);
+  if (!isOwner) {
+    const err = new Error('Access denied');
+    err.status = 403;
+    throw err;
+  }
+  await query('DELETE FROM chat_conversations WHERE id = $1', [conversationId]);
+  return true;
+}
+
 export async function getChatConversation({ user, anonymousId, conversationId }) {
   const convRes = await query('SELECT * FROM chat_conversations WHERE id = $1', [conversationId]);
   if (convRes.rowCount === 0) return null;

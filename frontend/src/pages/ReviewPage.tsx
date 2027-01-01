@@ -3,6 +3,8 @@ import {
   Clock,
   Download,
   Loader2,
+  MoreVertical,
+  Pencil,
   Pin,
   Plus,
   Send,
@@ -20,7 +22,9 @@ import {
   CopyButton,
   Dialog,
   Drawer,
+  Dropdown,
   EmptyState,
+  Input,
   SearchInput,
   useToast,
 } from '@mtdd/ui';
@@ -31,6 +35,7 @@ import {
   getReviewSessionApi,
   patchFindingApi,
   processDocumentApi,
+  renameReviewApi,
   shareReviewApi,
   stopChatStreamApi,
   streamReviewChat,
@@ -86,6 +91,9 @@ export function ReviewPage() {
   const [historyQuery, setHistoryQuery] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<HistoryItem | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [renameTarget, setRenameTarget] = useState<HistoryItem | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [renaming, setRenaming] = useState(false);
 
   const [shareOpen, setShareOpen] = useState(false);
   const [shareUrl, setShareUrl] = useState('');
@@ -838,40 +846,59 @@ export function ReviewPage() {
                   </button>
                   <div className="flex items-center gap-1 shrink-0">
                     <Badge tone="slate">{item.quality}</Badge>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      title={item.is_pinned ? 'Bỏ ghim phiên' : 'Ghim phiên lên đầu'}
-                      onClick={async () => {
-                        try {
-                          const res = await toggleReviewPinApi(item.id, !item.is_pinned);
-                          setHistory((prev) => {
-                            const updated = prev.map((x) =>
-                              x.id === item.id ? { ...x, is_pinned: res.item.is_pinned } : x
-                            );
-                            return [...updated].sort(
-                              (a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned))
-                            );
-                          });
-                        } catch (err) {
-                          toast.error('Lỗi ghim', err instanceof Error ? err.message : 'Thất bại');
-                        }
-                      }}
-                    >
-                      <Pin
-                        className={`h-4 w-4 ${
-                          item.is_pinned ? 'text-amber-500 fill-amber-500' : 'text-zinc-400'
-                        }`}
-                      />
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      title="Xóa phiên rà soát"
-                      onClick={() => setDeleteTarget(item)}
-                    >
-                      <Trash2 className="h-4 w-4 text-rose-500" />
-                    </Button>
+                    <Dropdown
+                      align="right"
+                      trigger={({ ref, onClick, ...aria }) => (
+                        <Button
+                          ref={ref}
+                          size="icon"
+                          variant="ghost"
+                          title="Tùy chọn"
+                          onClick={onClick}
+                          {...aria}
+                        >
+                          <MoreVertical className="h-4 w-4 text-zinc-500" />
+                        </Button>
+                      )}
+                      items={[
+                        {
+                          id: 'pin',
+                          label: item.is_pinned ? 'Bỏ ghim' : 'Ghim lên đầu',
+                          icon: <Pin className="h-4 w-4" />,
+                          onSelect: async () => {
+                            try {
+                              const res = await toggleReviewPinApi(item.id, !item.is_pinned);
+                              setHistory((prev) => {
+                                const updated = prev.map((x) =>
+                                  x.id === item.id ? { ...x, is_pinned: res.item.is_pinned } : x
+                                );
+                                return [...updated].sort(
+                                  (a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned))
+                                );
+                              });
+                            } catch (err) {
+                              toast.error('Lỗi ghim', err instanceof Error ? err.message : 'Thất bại');
+                            }
+                          },
+                        },
+                        {
+                          id: 'rename',
+                          label: 'Đổi tên',
+                          icon: <Pencil className="h-4 w-4" />,
+                          onSelect: () => {
+                            setRenameTarget(item);
+                            setRenameValue(item.title);
+                          },
+                        },
+                        {
+                          id: 'delete',
+                          label: 'Xóa phiên rà soát',
+                          icon: <Trash2 className="h-4 w-4" />,
+                          danger: true,
+                          onSelect: () => setDeleteTarget(item),
+                        },
+                      ]}
+                    />
                   </div>
                 </div>
               ))}
@@ -879,6 +906,55 @@ export function ReviewPage() {
           )}
         </div>
       </Drawer>
+
+      <Dialog
+        open={Boolean(renameTarget)}
+        onClose={() => setRenameTarget(null)}
+        title="Đổi tên phiên rà soát"
+        size="sm"
+      >
+        <form
+          className="space-y-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!renameTarget) return;
+            const trimmed = renameValue.trim();
+            if (!trimmed) return;
+            setRenaming(true);
+            try {
+              const res = await renameReviewApi(renameTarget.id, trimmed);
+              setHistory((prev) =>
+                prev.map((x) => (x.id === renameTarget.id ? { ...x, title: res.item.title } : x))
+              );
+              if (session?.id === renameTarget.id) {
+                setSession((prev) => (prev ? { ...prev, title: res.item.title } : prev));
+              }
+              toast.success('Đã đổi tên phiên', res.item.title);
+              setRenameTarget(null);
+            } catch (err) {
+              toast.error('Lỗi đổi tên', err instanceof Error ? err.message : 'Thất bại');
+            } finally {
+              setRenaming(false);
+            }
+          }}
+        >
+          <Input
+            value={renameValue}
+            onChange={(e) => setRenameValue(e.target.value)}
+            placeholder="Nhập tên mới..."
+            required
+            maxLength={200}
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setRenameTarget(null)}>
+              Hủy
+            </Button>
+            <Button type="submit" loading={renaming}>
+              Lưu tên mới
+            </Button>
+          </div>
+        </form>
+      </Dialog>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

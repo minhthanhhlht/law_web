@@ -2,8 +2,10 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { optionalAuth } from '../middlewares/auth.js';
 import {
+  deleteChatConversation,
   getChatConversation,
   listChatConversations,
+  renameChatConversation,
   streamLegalChat,
   toggleChatConversationPin,
 } from '../services/aiChatService.js';
@@ -81,6 +83,45 @@ router.patch('/:id/pin', optionalAuth, async (req, res, next) => {
       return res.status(404).json({ error: 'Conversation not found' });
     }
     res.json({ item });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/:id/title', optionalAuth, async (req, res, next) => {
+  try {
+    const title = String(req.body?.title || '').trim();
+    if (!title || title.length > 200) {
+      return res.status(400).json({ error: 'Tên cuộc trò chuyện phải từ 1 đến 200 ký tự' });
+    }
+    const anonymousId = String(req.body?.anonymous_id || req.query.anonymous_id || '').trim() || null;
+    const item = await renameChatConversation({
+      user: req.user,
+      anonymousId,
+      conversationId: req.params.id,
+      title,
+    });
+    if (!item) {
+      return res.status(404).json({ error: 'Conversation not found' });
+    }
+    res.json({ item });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/:id', optionalAuth, async (req, res, next) => {
+  try {
+    const anonymousId = String(req.query.anonymous_id || req.body?.anonymous_id || '').trim() || null;
+    const ok = await deleteChatConversation({
+      user: req.user,
+      anonymousId,
+      conversationId: req.params.id,
+    });
+    if (!ok) {
+      return res.status(404).json({ error: 'Conversation not found' });
+    }
+    res.json({ ok: true, id: req.params.id });
   } catch (err) {
     next(err);
   }

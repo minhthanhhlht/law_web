@@ -1370,3 +1370,24 @@
 - `node --check` cho `aiChatService.js`, `chatRoutes.js`, `reviewRoutes.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.86s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 75 — 2027-01-01 22:37 (Menu dấu 3 chấm `...` với Ghim, Đổi tên, Xóa cho toàn bộ Lịch sử)
+
+### 1. Mục tiêu phiên
+- Gom các thao tác Lịch sử thành menu dấu 3 chấm (`...`) gồm **Ghim / Bỏ ghim**, **Đổi tên**, **Xóa** ở cả **Lịch sử Hỏi đáp Pháp lý** (`ChatPage`) và **Lịch sử Rà soát Hợp đồng** (`ReviewPage`), đồng thời bổ sung tính năng **Xóa** cho Lịch sử Hỏi đáp Pháp lý.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`aiChatService.js`](file:///d:/LAW_WEB/backend/src/services/aiChatService.js) & [`chatRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/chatRoutes.js): Thêm `renameChatConversation` (`PATCH /api/chat/:id/title`) và `deleteChatConversation` (`DELETE /api/chat/:id`).
+  - Sửa [`reviewRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/reviewRoutes.js): Thêm `PATCH /api/review/:conversationId/title` đổi tên phiên rà soát.
+- **Frontend:**
+  - Sửa [`chatApi.ts`](file:///d:/LAW_WEB/frontend/src/api/chatApi.ts) & [`reviewApi.ts`](file:///d:/LAW_WEB/frontend/src/api/reviewApi.ts): Thêm `renameChatApi`, `deleteChatApi`, `renameReviewApi`.
+  - Sửa [`ChatPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ChatPage.tsx) & [`ReviewPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ReviewPage.tsx): Dùng `Dropdown` của `@mtdd/ui` với nút 3 chấm (`MoreVertical`) chứa **Ghim / Bỏ ghim**, **Đổi tên** (`Dialog`) và **Xóa** (`ConfirmDialog`).
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check` cho `aiChatService.js`, `chatRoutes.js`, `reviewRoutes.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.92s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

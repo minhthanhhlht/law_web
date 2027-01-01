@@ -8,18 +8,24 @@ import {
   ChatComposer,
   ChatMessage,
   ChatTypingIndicator,
+  ConfirmDialog,
+  Dialog,
   Drawer,
+  Dropdown,
   EmptyState,
+  Input,
   PageHeader,
   SegmentedControl,
   Switch,
   useToast,
 } from '@mtdd/ui';
-import { Pin } from 'lucide-react';
+import { MoreVertical, Pencil, Pin, Trash2 } from 'lucide-react';
 import {
+  deleteChatApi,
   getChatConversationApi,
   getOrCreateAnonymousId,
   listChatHistoryApi,
+  renameChatApi,
   resolveCitationsApi,
   streamLegalChatApi,
   toggleChatPinApi,
@@ -51,6 +57,11 @@ export function ChatPage() {
   const [focusModalOpen, setFocusModalOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [history, setHistory] = useState<ChatConversationSummary[]>([]);
+  const [renameTarget, setRenameTarget] = useState<ChatConversationSummary | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [renaming, setRenaming] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<ChatConversationSummary | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [streaming, setStreaming] = useState(false);
   const [progressLabel, setProgressLabel] = useState('');
@@ -452,35 +463,145 @@ export function ChatPage() {
                 </button>
                 <div className="flex items-center gap-1.5 shrink-0">
                   <Badge tone="slate">{item.answer_mode}</Badge>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    title={item.is_pinned ? 'Bỏ ghim cuộc trò chuyện' : 'Ghim cuộc trò chuyện'}
-                    onClick={async () => {
-                      try {
-                        const anonId = anonymousId || (await getOrCreateAnonymousId());
-                        const res = await toggleChatPinApi(item.id, anonId, !item.is_pinned);
-                        setHistory((prev) => {
-                          const updated = prev.map((x) => (x.id === item.id ? { ...x, is_pinned: res.item.is_pinned } : x));
-                          return [...updated].sort((a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)));
-                        });
-                      } catch (err) {
-                        toast.error('Lỗi ghim', err instanceof Error ? err.message : 'Thất bại');
-                      }
-                    }}
-                  >
-                    <Pin
-                      className={`h-4 w-4 ${
-                        item.is_pinned ? 'text-amber-500 fill-amber-500' : 'text-zinc-400'
-                      }`}
-                    />
-                  </Button>
+                  <Dropdown
+                    align="right"
+                    trigger={({ ref, onClick, ...aria }) => (
+                      <Button
+                        ref={ref}
+                        size="icon"
+                        variant="ghost"
+                        title="Tùy chọn"
+                        onClick={onClick}
+                        {...aria}
+                      >
+                        <MoreVertical className="h-4 w-4 text-zinc-500" />
+                      </Button>
+                    )}
+                    items={[
+                      {
+                        id: 'pin',
+                        label: item.is_pinned ? 'Bỏ ghim' : 'Ghim lên đầu',
+                        icon: <Pin className="h-4 w-4" />,
+                        onSelect: async () => {
+                          try {
+                            const anonId = anonymousId || (await getOrCreateAnonymousId());
+                            const res = await toggleChatPinApi(item.id, anonId, !item.is_pinned);
+                            setHistory((prev) => {
+                              const updated = prev.map((x) =>
+                                x.id === item.id ? { ...x, is_pinned: res.item.is_pinned } : x
+                              );
+                              return [...updated].sort(
+                                (a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned))
+                              );
+                            });
+                          } catch (err) {
+                            toast.error('Lỗi ghim', err instanceof Error ? err.message : 'Thất bại');
+                          }
+                        },
+                      },
+                      {
+                        id: 'rename',
+                        label: 'Đổi tên',
+                        icon: <Pencil className="h-4 w-4" />,
+                        onSelect: () => {
+                          setRenameTarget(item);
+                          setRenameValue(item.title);
+                        },
+                      },
+                      {
+                        id: 'delete',
+                        label: 'Xóa cuộc trò chuyện',
+                        icon: <Trash2 className="h-4 w-4" />,
+                        danger: true,
+                        onSelect: () => setDeleteTarget(item),
+                      },
+                    ]}
+                  />
                 </div>
               </div>
             ))
           )}
         </div>
       </Drawer>
+
+      <Dialog
+        open={Boolean(renameTarget)}
+        onClose={() => setRenameTarget(null)}
+        title="Đổi tên cuộc trò chuyện"
+        size="sm"
+      >
+        <form
+          className="space-y-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!renameTarget) return;
+            const trimmed = renameValue.trim();
+            if (!trimmed) return;
+            setRenaming(true);
+            try {
+              const anonId = anonymousId || (await getOrCreateAnonymousId());
+              const res = await renameChatApi(renameTarget.id, anonId, trimmed);
+              setHistory((prev) =>
+                prev.map((x) => (x.id === renameTarget.id ? { ...x, title: res.item.title } : x))
+              );
+              toast.success('Đã đổi tên', res.item.title);
+              setRenameTarget(null);
+            } catch (err) {
+              toast.error('Lỗi đổi tên', err instanceof Error ? err.message : 'Thất bại');
+            } finally {
+              setRenaming(false);
+            }
+          }}
+        >
+          <Input
+            value={renameValue}
+            onChange={(e) => setRenameValue(e.target.value)}
+            placeholder="Nhập tên mới..."
+            required
+            maxLength={200}
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setRenameTarget(null)}>
+              Hủy
+            </Button>
+            <Button type="submit" loading={renaming}>
+              Lưu tên mới
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        title="Xóa cuộc trò chuyện"
+        description={`Bạn có chắc muốn xóa "${deleteTarget?.title || ''}"? Hành động này không thể hoàn tác.`}
+        confirmLabel="Xóa"
+        cancelLabel="Hủy"
+        tone="danger"
+        loading={deleting}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          setDeleting(true);
+          try {
+            const anonId = anonymousId || (await getOrCreateAnonymousId());
+            await deleteChatApi(deleteTarget.id, anonId);
+            setHistory((prev) => prev.filter((x) => x.id !== deleteTarget.id));
+            if (conversationId === deleteTarget.id) {
+              setConversationId(null);
+              setMessages([]);
+              setCitations([]);
+              setRagSteps([]);
+            }
+            toast.success('Đã xóa cuộc trò chuyện', deleteTarget.title);
+            setDeleteTarget(null);
+          } catch (err) {
+            toast.error('Lỗi xóa', err instanceof Error ? err.message : 'Thất bại');
+          } finally {
+            setDeleting(false);
+          }
+        }}
+      />
     </div>
   );
 }

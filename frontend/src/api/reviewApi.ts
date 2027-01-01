@@ -89,6 +89,16 @@ export function toggleReviewPinApi(
   });
 }
 
+export function renameReviewApi(
+  conversationId: string,
+  title: string
+): Promise<{ item: HistoryItem }> {
+  return apiRequest(`/api/review/${conversationId}/title`, {
+    method: 'PATCH',
+    body: JSON.stringify({ title }),
+  });
+}
+
 export function getSharedReviewApi(shareId: string): Promise<{
   session: ReviewSession;
   findings: FindingItem[];
