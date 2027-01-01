@@ -70,20 +70,31 @@ export async function extractPdfPages(pdfPath) {
 }
 
 export async function extractDocxPages(docxPath) {
-  const result = await mammoth.extractRawText({ path: docxPath });
-  const fullText = (result.value || '').trim();
-  if (!fullText) {
-    return [{ page: 1, text: '' }];
+  const [rawRes, htmlRes] = await Promise.all([
+    mammoth.extractRawText({ path: docxPath }),
+    mammoth.convertToHtml({ path: docxPath }),
+  ]);
+
+  const fullText = (rawRes.value || '').trim();
+  const fullHtml = (htmlRes.value || '').trim();
+
+  if (!fullText && !fullHtml) {
+    return [{ page: 1, text: '', html: '' }];
   }
 
-  // Approximate page chunks (~3000 chars) when LibreOffice PDF is not available
+  // Approximate page chunks (~3000 chars) for text matching while keeping rich HTML on page 1
   const chunkSize = 3000;
   const pages = [];
   for (let i = 0; i < fullText.length; i += chunkSize) {
     pages.push({
       page: pages.length + 1,
       text: fullText.slice(i, i + chunkSize).trim(),
+      ...(pages.length === 0 && fullHtml ? { html: fullHtml } : {}),
     });
+  }
+
+  if (pages.length === 0) {
+    pages.push({ page: 1, text: fullText, html: fullHtml });
   }
   return pages;
 }

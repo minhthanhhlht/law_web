@@ -40,6 +40,7 @@ export function PdfHighlightViewer({
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const pageRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const docPaperRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -77,8 +78,51 @@ export function PdfHighlightViewer({
     if (!activeHighlight) return;
     const targetPage = Math.max(1, activeHighlight.page || 1);
     setCurrentPage(targetPage);
+
+    if (pdfDoc) {
+      pageRefs.current[targetPage]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    // Highlight matching paragraph inside rich HTML Word paper
+    const container = docPaperRef.current;
+    if (container) {
+      const prevMarks = container.querySelectorAll('[data-ai-highlight="true"]');
+      prevMarks.forEach((el) => {
+        el.removeAttribute('data-ai-highlight');
+        (el as HTMLElement).style.backgroundColor = '';
+        (el as HTMLElement).style.borderRadius = '';
+        (el as HTMLElement).style.padding = '';
+      });
+
+      if (activeHighlight.text) {
+        const blocks = container.querySelectorAll('p, td, li, h1, h2, h3');
+        let firstMatch: HTMLElement | null = null;
+        blocks.forEach((block) => {
+          const text = block.textContent || '';
+          if (matchTextSnippet(text, activeHighlight.text)) {
+            const htmlEl = block as HTMLElement;
+            htmlEl.setAttribute('data-ai-highlight', 'true');
+            htmlEl.style.backgroundColor =
+              activeHighlight.riskLevel === 'Nguy hiểm'
+                ? 'rgba(239, 68, 68, 0.22)'
+                : activeHighlight.riskLevel === 'Cảnh báo'
+                ? 'rgba(245, 158, 11, 0.25)'
+                : 'rgba(16, 185, 129, 0.22)';
+            htmlEl.style.borderRadius = '4px';
+            htmlEl.style.padding = '2px 4px';
+            if (!firstMatch) firstMatch = htmlEl;
+          }
+        });
+        if (firstMatch) {
+          (firstMatch as HTMLElement).scrollIntoView({ behavior: 'smooth', block: 'center' });
+          return;
+        }
+      }
+    }
+
     pageRefs.current[targetPage]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, [activeHighlight]);
+  }, [activeHighlight, pdfDoc]);
 
   const highlightColor =
     activeHighlight?.riskLevel === 'Nguy hiểm'
@@ -87,9 +131,11 @@ export function PdfHighlightViewer({
       ? 'rgba(245, 158, 11, 0.35)'
       : 'rgba(16, 185, 129, 0.30)';
 
+  const richHtmlPage = pages.find((p) => Boolean(p.html));
+
   return (
     <div className="flex flex-col h-full rounded-xl border overflow-hidden">
-      <div className="flex items-center justify-between gap-2 px-3 py-2 border-b text-xs">
+      <div className="flex items-center justify-between gap-2 px-3 py-2 border-b text-xs shrink-0">
         <div className="flex items-center gap-2">
           <span className="font-semibold">Tài liệu hợp đồng</span>
           {numPages > 0 ? (
@@ -97,7 +143,9 @@ export function PdfHighlightViewer({
               Trang {currentPage} / {numPages}
             </Badge>
           ) : (
-            <Badge tone="slate">{pages.length || 1} phần</Badge>
+            <Badge tone="slate">
+              {richHtmlPage ? 'Bản xem chuẩn Word' : `${pages.length || 1} phần`}
+            </Badge>
           )}
         </div>
 
@@ -122,7 +170,7 @@ export function PdfHighlightViewer({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-black/5 dark:bg-white/5">
+      <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-zinc-100 dark:bg-zinc-950/60">
         {pdfDoc ? (
           Array.from({ length: numPages }, (_, idx) => idx + 1).map((pageNum) => (
             <div
@@ -145,8 +193,17 @@ export function PdfHighlightViewer({
               />
             </div>
           ))
+        ) : richHtmlPage?.html ? (
+          <div className="flex justify-center">
+            <div
+              ref={docPaperRef}
+              className="docx-paper w-full max-w-[794px] bg-white border border-zinc-200 shadow-md rounded-sm px-8 sm:px-14 py-10"
+              style={{ fontSize: `${Math.round(scale * 14)}px` }}
+              dangerouslySetInnerHTML={{ __html: richHtmlPage.html }}
+            />
+          </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-4 max-w-[794px] mx-auto">
             {pdfError && (
               <div className="text-xs text-amber-600 dark:text-amber-400">
                 Đang hiển thị chế độ văn bản ({pdfError}).
@@ -160,10 +217,11 @@ export function PdfHighlightViewer({
                   ref={(el) => {
                     pageRefs.current[p.page] = el;
                   }}
-                  className="rounded-lg border bg-white dark:bg-zinc-900 p-4 shadow-sm space-y-2"
+                  className="docx-paper rounded-sm border border-zinc-200 bg-white px-8 sm:px-12 py-8 shadow-sm space-y-2"
+                  style={{ fontSize: `${Math.round(scale * 14)}px` }}
                 >
-                  <div className="text-xs font-semibold opacity-60">Trang {p.page}</div>
-                  <div className="text-sm whitespace-pre-wrap leading-relaxed">
+                  <div className="text-xs font-sans font-semibold text-zinc-400">Trang {p.page}</div>
+                  <div className="whitespace-pre-wrap leading-relaxed">
                     {renderHighlightedText(
                       p.text,
                       isMatchPage ? activeHighlight?.text || '' : '',

@@ -33,6 +33,7 @@ export interface ExpiredLawNotice {
 export interface ContractPageText {
   page: number;
   text: string;
+  html?: string;
 }
 
 export interface RagStep {

@@ -600,3 +600,23 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 15.23s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+---
+
+## Phiên 33 — 2027-01-01 16:59 (Nâng cấp hiển thị file `.docx` theo chuẩn trang Word A4)
+
+### 1. Mục tiêu phiên
+- Khắc phục tình trạng file `.docx` hiển thị dạng text thô khi không có LibreOffice, nâng cấp thành bản xem chuẩn trang giấy Word A4 giữ nguyên bảng biểu, tiêu đề, chữ đậm/nghiêng, zoom và highlight theo đoạn.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`documentService.js`](file:///d:/LAW_WEB/backend/src/services/documentService.js): Trong `extractDocxPages`, gọi song song `mammoth.extractRawText` và `mammoth.convertToHtml` để lưu kèm `html` trong `pages_json`.
+- **Frontend:**
+  - Sửa [`review.ts`](file:///d:/LAW_WEB/frontend/src/types/review.ts): Thêm `html?: string` vào `ContractPageText`.
+  - Sửa [`index.css`](file:///d:/LAW_WEB/frontend/src/index.css): Thêm style `.docx-paper` (font Times New Roman, căn đều 2 bên, bảng biểu có viền và header xám).
+  - Sửa [`PdfHighlightViewer.tsx`](file:///d:/LAW_WEB/frontend/src/components/PdfHighlightViewer.tsx): Render khổ giấy A4 (`max-w-[794px]`) với HTML chuẩn từ `.docx`, hỗ trợ zoom `50%–200%` và tự động tô sáng + cuộn tới đoạn khớp khi bấm `Xem vị trí`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check` cho `documentService.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 11.04s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
