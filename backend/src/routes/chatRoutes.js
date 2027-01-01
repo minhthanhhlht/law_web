@@ -138,6 +138,8 @@ router.post('/debate', optionalAuth, async (req, res) => {
     lawUnits,
     mode: 'chat',
     userId: req.user?.id || null,
+    anonymousId: parsed.data.anonymous_id || null,
+    conversationId: parsed.data.conversation_id || null,
   });
 });
 

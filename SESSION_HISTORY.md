@@ -1520,3 +1520,24 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 11.91s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 84 — 2027-01-01 23:05 (Căn thẳng hàng nút Dừng & tự động lưu cuộc trò chuyện Phòng tranh biện AI)
+
+### 1. Mục tiêu phiên
+- Căn thẳng hàng nút **Dừng** ngang với ô nhập liệu `ChatComposer`.
+- Tự động lưu toàn bộ cuộc trò chuyện ở chế độ **Phòng tranh biện AI** vào `chat_conversations` / `chat_messages` để hiển thị ngay trong danh sách cuộc trò chuyện và xem lại được sau khi refresh.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`aiDebateService.js`](file:///d:/LAW_WEB/backend/src/services/aiDebateService.js) & [`chatRoutes.js`](file:///d:/LAW_WEB/backend/src/routes/chatRoutes.js): Tạo/gắn `conversationId` vào `chat_conversations`, lưu tin nhắn `user` và các lượt trả lời của các phe vào `chat_messages`, phát sự kiện `debate_conversation` và trả `conversation_id` trong `debate_done`.
+- **Frontend:**
+  - Sửa [`debateApi.ts`](file:///d:/LAW_WEB/frontend/src/api/debateApi.ts): Hỗ trợ `conversation_id`, `anonymous_id` và callback `onConversation`.
+  - Sửa [`ChatPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/ChatPage.tsx): Đổi `items-end` sang `items-center` + `h-10 shrink-0` cho nút `Dừng`; gọi `refreshHistory(anonId)` sau khi Phòng tranh biện hoàn thành.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check` cho `aiDebateService.js` & `chatRoutes.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 15.61s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

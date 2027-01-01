@@ -119,9 +119,18 @@ export function ChatPage() {
       setMessages((prev) => [...prev, { role: 'user', content: prompt }]);
       const roundKeyPrefix = `debate-${Date.now()}`;
       try {
+        const anonId = anonymousId || (await getOrCreateAnonymousId());
         await streamChatDebateApi(
-          { prompt, focus_laws: focusLaws },
           {
+            prompt,
+            conversation_id: conversationId,
+            anonymous_id: anonId,
+            focus_laws: focusLaws,
+          },
+          {
+            onConversation: ({ id }) => {
+              setConversationId(id);
+            },
             onStage: ({ role, title, provider }) => {
               setProgressLabel(`${title} (${provider.toUpperCase()}) đang trình bày...`);
               setMessages((prev) => [
@@ -141,8 +150,9 @@ export function ChatPage() {
                 prev.map((m) => (m.id === targetId ? { ...m, content: m.content + delta } : m))
               );
             },
-            onDone: async (rounds) => {
+            onDone: async (rounds, savedConvId) => {
               setProgressLabel('');
+              if (savedConvId) setConversationId(savedConvId);
               setMessages((prev) =>
                 prev.map((m) => {
                   const found = rounds.find((r) => `${roundKeyPrefix}-${r.role}` === m.id);
@@ -156,6 +166,8 @@ export function ChatPage() {
                     : m;
                 })
               );
+              const anonId = anonymousId || (await getOrCreateAnonymousId());
+              refreshHistory(anonId);
               const allText = rounds.map((r) => r.content).filter(Boolean);
               if (allText.length > 0) {
                 const citRes = await resolveCitationsApi(allText).catch(() => ({ items: [] }));
@@ -547,8 +559,8 @@ export function ChatPage() {
             </div>
           )}
 
-          <div className="flex items-end gap-2">
-            <div className="flex-1">
+          <div className="flex items-center gap-2">
+            <div className="flex-1 min-w-0">
               <ChatComposer
                 value={input}
                 onChange={setInput}
@@ -559,7 +571,7 @@ export function ChatPage() {
               />
             </div>
             {streaming && (
-              <Button variant="danger" size="sm" onClick={handleStop}>
+              <Button variant="danger" size="sm" className="h-10 shrink-0" onClick={handleStop}>
                 Dừng
               </Button>
             )}

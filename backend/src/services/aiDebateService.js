@@ -79,7 +79,15 @@ function isCasualGreeting(text) {
 
 export async function streamMultiAiDebate(
   res,
-  { topic, contextText = '', lawUnits = [], mode = 'chat', userId = null }
+  {
+    topic,
+    contextText = '',
+    lawUnits = [],
+    mode = 'chat',
+    userId = null,
+    anonymousId = null,
+    conversationId = null,
+  }
 ) {
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -90,6 +98,25 @@ export async function streamMultiAiDebate(
   res.on('close', () => controller.abort());
 
   try {
+    let convId = conversationId || null;
+    if (mode === 'chat') {
+      if (!convId) {
+        const convRes = await query(
+          `INSERT INTO chat_conversations (user_id, anonymous_id, title, answer_mode, quality)
+           VALUES ($1, $2, $3, 'auto', 'basic')
+           RETURNING id`,
+          [userId || null, anonymousId || null, (topic || 'Phòng tranh biện AI').slice(0, 60).trim()]
+        );
+        convId = convRes.rows[0].id;
+      }
+      sendSse(res, 'debate_conversation', { id: convId });
+      await query(
+        `INSERT INTO chat_messages (conversation_id, role, content)
+         VALUES ($1, 'user', $2)`,
+        [convId, topic]
+      );
+    }
+
     const participants = await getDebateParticipants();
 
     // If user just sends a casual greeting in Debate Room, reply concisely once instead of running 3-round legal debate
@@ -109,7 +136,16 @@ export async function streamMultiAiDebate(
         usageMeta: { userId, feature: 'debate_chat', quality: participants.judge.quality },
         onChunk: (delta) => sendSse(res, 'debate_delta', { role: 'judge', delta }),
       });
+      if (convId) {
+        await query(
+          `INSERT INTO chat_messages (conversation_id, role, content)
+           VALUES ($1, 'assistant', $2)`,
+          [convId, greetRes.text]
+        );
+        await query('UPDATE chat_conversations SET updated_at = NOW() WHERE id = $1', [convId]);
+      }
       sendSse(res, 'debate_done', {
+        conversation_id: convId,
         rounds: [
           {
             role: 'judge',
@@ -234,7 +270,19 @@ ${lawContext ? `\nCăn cứ từ Kho Luật:\n${lawContext}` : ''}`;
       content: r3.text,
     });
 
-    sendSse(res, 'debate_done', { rounds });
+    if (mode === 'chat' && convId) {
+      for (const r of rounds) {
+        const formatted = `**${r.title} (${r.provider.toUpperCase()} · ${r.model})**\n\n${r.content}`;
+        await query(
+          `INSERT INTO chat_messages (conversation_id, role, content)
+           VALUES ($1, 'assistant', $2)`,
+          [convId, formatted]
+        );
+      }
+      await query('UPDATE chat_conversations SET updated_at = NOW() WHERE id = $1', [convId]);
+    }
+
+    sendSse(res, 'debate_done', { conversation_id: convId, rounds });
     res.end();
   } catch (err) {
     if (err.name === 'AbortError') {

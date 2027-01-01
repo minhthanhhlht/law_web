@@ -11,9 +11,10 @@ export interface DebateRound {
 }
 
 export interface DebateHandlers {
+  onConversation?: (info: { id: string }) => void;
   onStage?: (info: { role: DebateRole; title: string; provider: string }) => void;
   onDelta?: (info: { role: DebateRole; delta: string }) => void;
-  onDone?: (rounds: DebateRound[]) => void;
+  onDone?: (rounds: DebateRound[], conversationId?: string | null) => void;
   onError?: (message: string) => void;
 }
 
@@ -59,9 +60,10 @@ async function streamDebateEndpoint(
       if (!dataStr) continue;
       try {
         const data = JSON.parse(dataStr);
-        if (eventName === 'debate_stage') handlers.onStage?.(data);
+        if (eventName === 'debate_conversation') handlers.onConversation?.(data);
+        else if (eventName === 'debate_stage') handlers.onStage?.(data);
         else if (eventName === 'debate_delta') handlers.onDelta?.(data);
-        else if (eventName === 'debate_done') handlers.onDone?.(data.rounds || []);
+        else if (eventName === 'debate_done') handlers.onDone?.(data.rounds || [], data.conversation_id);
         else if (eventName === 'error') handlers.onError?.(data.message || 'Lỗi phản biện AI');
       } catch {
         // ignore partial JSON
@@ -87,6 +89,8 @@ export function streamFindingDebateApi(
 export function streamChatDebateApi(
   payload: {
     prompt: string;
+    conversation_id?: string | null;
+    anonymous_id?: string | null;
     focus_laws?: string[];
   },
   handlers: DebateHandlers,
