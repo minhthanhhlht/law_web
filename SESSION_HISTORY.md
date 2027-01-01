@@ -688,3 +688,17 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 14.96s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+---
+
+## Phiên 38 — 2027-01-01 17:15 (Thêm tính năng thu gọn / mở rộng thẻ rủi ro `FindingCard`)
+
+### 1. Mục tiêu phiên
+- Cho phép thu gọn / mở rộng từng thẻ rủi ro khi bấm vào thẻ hoặc nút mũi tên để danh sách rủi ro gọn gàng, dễ theo dõi hơn.
+
+### 2. Chi tiết thay đổi
+- **Sửa [`FindingCard.tsx`](file:///d:/LAW_WEB/frontend/src/components/FindingCard.tsx):** Thêm state `expanded` (mặc định thu gọn, hiển thị số đề xuất sửa), nút `ChevronDown`/`ChevronUp`, và tự mở rộng + highlight khi bấm vào thẻ hoặc bấm `Xem vị trí`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 12.05s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -34,6 +35,7 @@ export function FindingCard({
   onSelectSnippet,
   onSaveProposal,
 }: FindingCardProps) {
+  const [expanded, setExpanded] = useState(false);
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const [draftEdit, setDraftEdit] = useState<ProposedEdit>({
     van_ban_goc: '',
@@ -80,7 +82,10 @@ export function FindingCard({
       className={`transition cursor-pointer ${
         isActive ? 'ring-2 ring-blue-500' : 'hover:border-blue-400/70'
       }`}
-      onClick={() => onLocate?.(finding)}
+      onClick={() => {
+        setExpanded((prev) => !prev);
+        onLocate?.(finding);
+      }}
       onMouseEnter={() => {
         if (defaultText && onSelectSnippet) {
           onSelectSnippet({
@@ -93,33 +98,60 @@ export function FindingCard({
         }
       }}
     >
-      <CardHeader>
+      <CardHeader className={!expanded ? 'pb-3' : undefined}>
         <div className="flex items-start justify-between gap-2">
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <Badge tone={tone}>{finding.muc_do}</Badge>
               {finding.bo_phan && (
                 <span className="text-xs font-medium opacity-70">{finding.bo_phan}</span>
               )}
+              {!expanded && finding.de_xuat_sua?.length > 0 && (
+                <span className="text-[11px] opacity-55">
+                  · {finding.de_xuat_sua.length} đề xuất sửa
+                </span>
+              )}
             </div>
-            <CardTitle className="text-base">{finding.tieu_de}</CardTitle>
+            <CardTitle className="text-base leading-snug">{finding.tieu_de}</CardTitle>
           </div>
-          {(finding.location?.length > 0 || defaultText) && onLocate && (
+          <div className="flex items-center gap-1 shrink-0">
+            {(finding.location?.length > 0 || defaultText) && onLocate && (
+              <Button
+                size="sm"
+                variant="soft"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setExpanded(true);
+                  onLocate(finding);
+                }}
+              >
+                Xem vị trí (Tr.{defaultPage})
+              </Button>
+            )}
             <Button
-              size="sm"
-              variant="soft"
+              size="icon"
+              variant="ghost"
+              aria-label={expanded ? 'Thu gọn' : 'Mở rộng'}
               onClick={(e) => {
                 e.stopPropagation();
-                onLocate(finding);
+                setExpanded((prev) => !prev);
               }}
             >
-              Xem vị trí (Tr.{defaultPage})
+              {expanded ? (
+                <ChevronUp className="h-4 w-4" />
+              ) : (
+                <ChevronDown className="h-4 w-4" />
+              )}
             </Button>
-          )}
+          </div>
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-3 text-sm">
+      {expanded && (
+        <CardContent
+          className="space-y-3 text-sm pt-0"
+          onClick={(e) => e.stopPropagation()}
+        >
         <p className="whitespace-pre-wrap leading-relaxed">{finding.noi_dung_phan_tich}</p>
 
         {finding.de_xuat_sua?.length > 0 && (
@@ -239,7 +271,8 @@ export function FindingCard({
             )}
           </div>
         )}
-      </CardContent>
+        </CardContent>
+      )}
     </Card>
   );
 }
