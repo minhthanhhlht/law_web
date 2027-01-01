@@ -864,3 +864,18 @@
 - `node --check` cho `aiReviewService.js` & `aiChatService.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 16.39s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 49 — 2027-01-01 18:00 (Tạo file hợp đồng mẫu khoảng 500 trang để kiểm thử)
+
+### 1. Mục tiêu phiên
+- Tạo file hợp đồng mẫu quy mô lớn (~500 trang A4) theo chuẩn pháp lý Việt Nam kèm các tình huống rủi ro/luật hết hiệu lực để kiểm thử tải và phân tích trên hệ thống.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Tạo mới [`Hop_dong_mau_500_trang.docx`](file:///d:/LAW_WEB/samples/Hop_dong_mau_500_trang.docx):** Hợp đồng Tổng thầu EPC & Cung cấp Hệ thống CNTT Tích hợp Toàn diện (Số: `02/2027/HĐEPC-CNTT`) gồm trang bìa, căn cứ pháp lý (có cài cắm `68/2014/QH13` và `43/2013/QH13` để test đối chiếu hiệu lực), 15 Chương điều khoản chi tiết (có cài cắm các điều khoản rủi ro về phạt vi phạm không trần, giữ lại 10% không thời hạn, SHTT trước thanh toán, đơn phương chấm dứt) và 12 Phụ lục chuyên sâu kèm bảng biểu.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- Sinh file bằng `docx` v9.22.0 và kiểm tra nội dung bằng `mammoth`: `952.864` ký tự, `202.328` từ (~`506` trang A4 ước tính theo mật độ 400 từ/trang, kết hợp bảng biểu và ngắt trang chương/phụ lục), kích thước file nén `87.992 bytes` (~0.08 MB).
+- Đẩy file lên `origin/main`.
