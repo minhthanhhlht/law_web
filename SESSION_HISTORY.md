@@ -1541,3 +1541,23 @@
 - `node --check` cho `aiDebateService.js` & `chatRoutes.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 15.61s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 85 — 2027-01-01 23:08 (Nâng cấp bộ lọc ý định & kiểm thử thực tế Phòng tranh biện AI)
+
+### 1. Mục tiêu phiên
+- Khắc phục tình trạng Phòng tranh biện AI tự bịa tình huống tranh luận khi người dùng mới chào hỏi hoặc nói câu chung chung chưa có nội dung pháp lý.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Backend:**
+  - Sửa [`aiDebateService.js`](file:///d:/LAW_WEB/backend/src/services/aiDebateService.js): Thay `isCasualGreeting` bằng `needsClarificationInsteadOfDebate(text)` kiểm tra chào hỏi/câu ngắn mơ hồ không chứa tín hiệu pháp lý để trả lời ngắn gọn, mời người dùng nêu tình huống cụ thể thay vì tự bịa tranh biện; bổ sung chỉ dẫn cấm bịa tình huống vào `prompt1`.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `node --check backend/src/services/aiDebateService.js` → pass.
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.93s`).
+- Test thực tế `POST /api/chat/debate`:
+  - `"Chào bạn nhé, mình chuẩn bị hỏi"` → `rounds: 1` (`judge`), chào lại tự nhiên, không bịa tranh biện.
+  - `"Hợp đồng dịch vụ phạt chậm tiến độ 0,5%/ngày không giới hạn mức tối đa có hợp pháp không?"` → `rounds: 3` (`proponent`, `opponent`, `judge`), tranh luận sắc bén và lưu `conversation_id`.
+- Đã push lên `origin/main`.

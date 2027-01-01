@@ -66,15 +66,37 @@ export async function getDebateParticipants() {
   };
 }
 
-function isCasualGreeting(text) {
-  const clean = (text || '')
+function needsClarificationInsteadOfDebate(text) {
+  const clean = (text || '').trim();
+  if (!clean) return true;
+  const lower = clean
     .toLowerCase()
-    .replace(/[!?.~,]+/g, '')
+    .replace(/[!?.~,]+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
-  if (!clean || clean.length > 40) return false;
-  return /^(xin chào|chào bạn|chào ai|chào|hello|hi|hey|alo|cảm ơn|thanks|thank you|ok|oke|okay|test|bạn là ai|bạn tên gì)$/.test(
-    clean
-  );
+
+  // Obvious greetings / small talk
+  if (
+    lower.length <= 50 &&
+    /^(xin chào|chào|hello|hi|hey|alo|cảm ơn|thanks|thank you|ok|oke|okay|test|bạn là ai|bạn tên gì|bắt đầu|giúp tôi)/.test(
+      lower
+    )
+  ) {
+    return true;
+  }
+
+  // Check if text contains any legal / contract domain signal
+  const hasLegalSignal =
+    /(luật|nghị định|thông tư|quyết định|hợp đồng|điều\s*\d+|khoản|phạt|bồi thường|tranh chấp|vô hiệu|chấm dứt|thanh toán|tạm ứng|bảo lãnh|bảo mật|sở hữu|lao động|sa thải|lương|bảo hiểm|đất đai|thuế|doanh nghiệp|thương mại|dân sự|hình sự|tố tụng|ly hôn|thừa kế|mua bán|thuê|vay|nợ|vi phạm|quyền|nghĩa vụ|trách nhiệm|tòa án|trọng tài|khởi kiện|khiếu nại)/i.test(
+      lower
+    );
+
+  // Short ambiguous messages without any legal topic should ask for clarification instead of inventing a debate
+  if (!hasLegalSignal && lower.length < 120) {
+    return true;
+  }
+
+  return false;
 }
 
 export async function streamMultiAiDebate(
@@ -119,8 +141,8 @@ export async function streamMultiAiDebate(
 
     const participants = await getDebateParticipants();
 
-    // If user just sends a casual greeting in Debate Room, reply concisely once instead of running 3-round legal debate
-    if (mode === 'chat' && isCasualGreeting(topic)) {
+    // If user hasn't provided a legal question/scenario yet, reply naturally and ask for a concrete topic instead of inventing a fake debate
+    if (mode === 'chat' && needsClarificationInsteadOfDebate(topic)) {
       sendSse(res, 'debate_stage', {
         role: 'judge',
         title: participants.judge.label,
@@ -130,7 +152,7 @@ export async function streamMultiAiDebate(
         provider: participants.judge.provider,
         quality: participants.judge.quality,
         systemPrompt:
-          'Bạn là Trợ lý Phòng tranh biện Pháp lý AI. Người dùng vừa chào hỏi ngắn. Hãy chào lại lịch sự trong 2 câu và mời họ nhập một tình huống hoặc điều khoản pháp lý cụ thể để 2 phe AI bắt đầu tranh luận.',
+          'Bạn là Trợ lý điều phối Phòng tranh biện Pháp lý AI. Người dùng chưa đưa ra tình huống hoặc câu hỏi pháp lý cụ thể (họ mới chào hỏi hoặc nói chung chung). Hãy trả lời tự nhiên, lịch sự trong 1-2 câu và mời họ nêu rõ tình huống hoặc điều khoản hợp đồng cần tranh luận. TUYỆT ĐỐI KHÔNG tự bịa ra tình huống pháp lý hay tự tranh luận.',
         messages: [{ role: 'user', content: topic }],
         signal: controller.signal,
         usageMeta: { userId, feature: 'debate_chat', quality: participants.judge.quality },
@@ -178,7 +200,7 @@ ${lawContext ? `\nCăn cứ từ Kho Luật:\n${lawContext}` : ''}`;
     const prompt1 =
       mode === 'finding'
         ? `Bạn là Luật sư Phân tích Rủi ro bảo vệ quyền lợi tối đa cho khách hàng. Hãy lập luận chặt chẽ tại sao điều khoản này tiềm ẩn rủi ro pháp lý hoặc bất lợi nghiêm trọng, viện dẫn điều luật Việt Nam cụ thể (trả lời súc tích, rõ ý, tối đa ~200 từ).`
-        : `Bạn là Luật sư Phe A (Luật sư Đề xuất / Bảo vệ quyền lợi bên đề nghị). Hãy đưa ra lập luận pháp lý sắc bén nhất cho vấn đề sau, viện dẫn điều luật Việt Nam cụ thể (súc tích, rõ ý, tối đa ~200 từ).`;
+        : `Bạn là Luật sư Phe A (Luật sư Đề xuất / Bảo vệ quyền lợi bên đề nghị). Chỉ phân tích đúng vấn đề người dùng nêu ra, KHÔNG tự bịa thêm tình huống khác. Hãy đưa ra lập luận pháp lý sắc bén nhất, viện dẫn điều luật Việt Nam cụ thể (súc tích, rõ ý, tối đa ~200 từ).`;
 
     const debateFeature = mode === 'finding' ? 'debate_finding' : 'debate_chat';
     const r1 = await streamCompletion({
