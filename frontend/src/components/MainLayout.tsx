@@ -22,12 +22,25 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
   const adminMode = isAdminSubdomain();
 
   useEffect(() => {
-    fetch('/api/health')
-      .then((r) => r.json())
-      .then((data) => {
-        if (data?.ai) setAiStatus(data.ai);
-      })
-      .catch(() => {});
+    const refreshStatus = () => {
+      fetch('/api/health')
+        .then((r) => r.json())
+        .then((data) => {
+          setAiStatus(data?.ai ?? null);
+        })
+        .catch(() => {});
+    };
+
+    refreshStatus();
+    window.addEventListener('law-web-ai-status-changed', refreshStatus);
+    window.addEventListener('focus', refreshStatus);
+    const timer = window.setInterval(refreshStatus, 15000);
+
+    return () => {
+      window.removeEventListener('law-web-ai-status-changed', refreshStatus);
+      window.removeEventListener('focus', refreshStatus);
+      window.clearInterval(timer);
+    };
   }, [location.pathname]);
 
   const navItems: NavItem[] = adminMode
@@ -120,13 +133,15 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
       }
       topbarRight={
         <div className="flex items-center gap-3">
-          {aiStatus && (
+          {aiStatus ? (
             <StatusPill
               tone={aiStatus.configured ? 'green' : 'amber'}
               pulse={aiStatus.configured}
             >
               AI: {aiStatus.provider.toUpperCase()} {aiStatus.configured ? '· Sẵn sàng' : '· Chưa có Key'}
             </StatusPill>
+          ) : (
+            <StatusPill tone="neutral">AI: Đã tắt</StatusPill>
           )}
           {!adminMode && isAdminRole(user?.role) && (
             <Button

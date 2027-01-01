@@ -162,6 +162,7 @@ export function AdminDashboardPage() {
       });
       setAiItems((prev) => prev.map((p) => (p.provider === item.provider ? res.item : p)));
       setApiKeys((prev) => ({ ...prev, [item.provider]: '' }));
+      window.dispatchEvent(new Event('law-web-ai-status-changed'));
       toast.success('Đã lưu cấu hình AI', `${PROVIDER_LABELS[item.provider]} đã được cập nhật.`);
     } catch (err) {
       toast.error('Lỗi lưu cấu hình', err instanceof Error ? err.message : 'Thất bại');
@@ -328,6 +329,9 @@ export function AdminDashboardPage() {
                   <div className="flex items-center gap-1.5">
                     {item.is_default && <Badge tone="primary">Mặc định</Badge>}
                     {(() => {
+                      if (!item.is_enabled) {
+                        return <StatusPill tone="neutral">Đã tắt</StatusPill>;
+                      }
                       const st = connStatus[item.provider];
                       if (st?.state === 'connected') {
                         return (

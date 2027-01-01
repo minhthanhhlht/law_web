@@ -831,3 +831,18 @@
 - `node --check` cho `aiProviderService.js`, `aiReviewService.js`, `aiChatService.js` → pass.
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 13.71s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+---
+
+## Phiên 47 — 2027-01-01 17:50 (Đồng bộ real-time trạng thái bật/tắt AI trên Header & Admin Dashboard)
+
+### 1. Mục tiêu phiên
+- Cập nhật ngay lập tức trạng thái `Đã tắt` / `Sẵn sàng` trên thẻ Provider và thanh Header chung khi Admin bật/tắt `Kích hoạt` hoặc lưu cấu hình AI.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Sửa [`MainLayout.tsx`](file:///d:/LAW_WEB/frontend/src/components/MainLayout.tsx):** Lắng nghe sự kiện `law-web-ai-status-changed`, `focus` và polling 15s gọi `/api/health`; hiển thị `AI: Đã tắt` khi `ai` là `null`.
+- **Sửa [`AdminDashboardPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/AdminDashboardPage.tsx):** Hiển thị `StatusPill` `Đã tắt` khi `!item.is_enabled` và phát sự kiện `law-web-ai-status-changed` sau khi lưu cấu hình.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 16.43s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
