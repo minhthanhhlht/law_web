@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { PanelLeftClose, PanelLeftOpen, Settings, Shield } from 'lucide-react';
-import { AppShell, Avatar, Badge, Button, StatusPill, ThemeToggle, type NavItem } from '@mtdd/ui';
+import { ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Settings, Shield, User } from 'lucide-react';
+import { AppShell, Avatar, Badge, Button, Dropdown, StatusPill, ThemeToggle, type DropdownItem, type NavItem } from '@mtdd/ui';
 import { useAuth } from '../contexts/AuthContext';
 import { isAdminRole } from '../types/auth';
 import {
@@ -112,20 +112,6 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
       navItems={navItems}
       sidebarFooter={
         <div className="space-y-1">
-          {!adminMode && isAdminRole(user?.role) && (
-            <Button
-              variant="soft"
-              size="sm"
-              className="w-full justify-start gap-2"
-              onClick={() => {
-                window.open(getAdminDomainOrigin(), '_blank', 'noopener,noreferrer');
-              }}
-              title="Admin Dashboard"
-            >
-              <Shield className="h-4 w-4 shrink-0" />
-              {!collapsed && <span>Admin Dashboard</span>}
-            </Button>
-          )}
           <Button
             variant={location.pathname.startsWith('/cai-dat') ? 'soft' : 'ghost'}
             size="sm"
@@ -179,28 +165,56 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
           ) : (
             <StatusPill tone="neutral">AI: Đã tắt</StatusPill>
           )}
-          {user && (
-            <button
-              type="button"
-              onClick={() => navigate('/cai-dat')}
-              className="hidden sm:flex items-center gap-2 text-sm font-medium hover:underline cursor-pointer"
-              title="Xem hồ sơ cá nhân"
-            >
-              <Avatar src={user.avatar_url || undefined} name={user.name} size="sm" />
-              <span>{user.name}</span>
-            </button>
-          )}
           <ThemeToggle />
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              logout();
-              navigate('/login', { replace: true });
-            }}
-          >
-            Đăng xuất
-          </Button>
+          {user && (
+            <Dropdown
+              align="right"
+              trigger={(triggerProps) => (
+                <button
+                  type="button"
+                  {...triggerProps}
+                  className="flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800/70 transition-colors cursor-pointer"
+                  title="Tài khoản"
+                >
+                  <Avatar src={user.avatar_url || undefined} name={user.name} size="sm" />
+                  <span className="hidden sm:inline max-w-[140px] truncate">{user.name}</span>
+                  <ChevronDown className="h-3.5 w-3.5 opacity-60 shrink-0" />
+                </button>
+              )}
+              items={
+                [
+                  {
+                    id: 'profile',
+                    label: 'Hồ sơ & Cài đặt',
+                    icon: <User className="h-4 w-4" />,
+                    onSelect: () => navigate('/cai-dat'),
+                  },
+                  ...(!adminMode && isAdminRole(user.role)
+                    ? [
+                        {
+                          id: 'admin-dashboard',
+                          label: 'Admin Dashboard',
+                          icon: <Shield className="h-4 w-4" />,
+                          onSelect: () => {
+                            window.open(getAdminDomainOrigin(), '_blank', 'noopener,noreferrer');
+                          },
+                        },
+                      ]
+                    : []),
+                  {
+                    id: 'logout',
+                    label: 'Đăng xuất',
+                    icon: <LogOut className="h-4 w-4" />,
+                    danger: true,
+                    onSelect: () => {
+                      logout();
+                      navigate('/login', { replace: true });
+                    },
+                  },
+                ] satisfies DropdownItem[]
+              }
+            />
+          )}
         </div>
       }
     >

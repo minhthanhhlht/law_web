@@ -1607,3 +1607,18 @@
   - `npm run build` (`tsc --noEmit && vite build`): Thành công (`✓ built in 16.28s`).
   - Khởi động lại server tại `http://localhost:4000` và kiểm tra `/api/health`.
 - **Tồn đọng / Bước tiếp theo:** Không có.
+
+
+---
+
+## Phiên 89 — 2027-01-02 15:59
+- **Mục tiêu / Phạm vi:** Đưa nút `Admin Dashboard` và `Đăng xuất` vào menu `Dropdown` khi click vào Avatar / Tên người dùng ở góc trên bên phải (`MainLayout.tsx`).
+- **Chi tiết thay đổi:**
+  - `frontend/src/components/MainLayout.tsx`:
+    - Import `Dropdown`, `type DropdownItem` từ `@mtdd/ui` và các icon `ChevronDown`, `LogOut`, `User` từ `lucide-react`.
+    - Bỏ nút `Admin Dashboard` khỏi `sidebarFooter` và bỏ nút `Đăng xuất` đứng riêng ở `topbarRight`.
+    - Bọc Avatar + Tên người dùng ở `topbarRight` bằng `<Dropdown align="right">` gồm các mục: `Hồ sơ & Cài đặt`, `Admin Dashboard` (hiển thị với tài khoản Admin/Super khi ở trang chính), và `Đăng xuất` (`danger: true`).
+- **Kết quả kiểm thử:**
+  - `npm run build` (`tsc --noEmit && vite build`): Thành công (`✓ built in 14.34s`).
+  - Khởi động lại server tại `http://localhost:4000` và kiểm tra `/api/health`.
+- **Tồn đọng / Bước tiếp theo:** Không có.
