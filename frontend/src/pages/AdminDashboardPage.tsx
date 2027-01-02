@@ -380,7 +380,7 @@ export function AdminDashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Admin Dashboard"
+        title="Trang quản lí"
         description="Cấu hình Multi-AI Provider (Gemini, Claude, OpenAI), Kho văn bản pháp luật và Tài khoản người dùng."
       />
 

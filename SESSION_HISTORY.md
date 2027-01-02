@@ -1622,3 +1622,16 @@
   - `npm run build` (`tsc --noEmit && vite build`): Thành công (`✓ built in 14.34s`).
   - Khởi động lại server tại `http://localhost:4000` và kiểm tra `/api/health`.
 - **Tồn đọng / Bước tiếp theo:** Không có.
+
+
+---
+
+## Phiên 90 — 2027-01-02 16:02
+- **Mục tiêu / Phạm vi:** Đổi nhãn hiển thị `Admin Dashboard` thành `Trang quản lí`.
+- **Chi tiết thay đổi:**
+  - `frontend/src/components/MainLayout.tsx`: Đổi `label: 'Admin Dashboard'` thành `label: 'Trang quản lí'` ở cả `navItems` (subdomain admin) và menu `Dropdown` người dùng ở góc trên bên phải.
+  - `frontend/src/pages/AdminDashboardPage.tsx`: Đổi `PageHeader` `title="Admin Dashboard"` thành `title="Trang quản lí"`.
+- **Kết quả kiểm thử:**
+  - `npm run build` (`tsc --noEmit && vite build`): Thành công (`✓ built in 16.91s`).
+  - Khởi động lại server tại `http://localhost:4000` và kiểm tra `/api/health`.
+- **Tồn đọng / Bước tiếp theo:** Không có.

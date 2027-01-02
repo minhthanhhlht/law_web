@@ -54,7 +54,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
         },
         {
           id: 'admin',
-          label: 'Admin Dashboard',
+          label: 'Trang quản lí',
           badge: <Badge tone="primary">Admin</Badge>,
           active: location.pathname === '/' || location.pathname.startsWith('/admin'),
           onClick: () => navigate('/'),
@@ -193,7 +193,7 @@ export function MainLayout({ children }: { children: React.ReactNode }) {
                     ? [
                         {
                           id: 'admin-dashboard',
-                          label: 'Admin Dashboard',
+                          label: 'Trang quản lí',
                           icon: <Shield className="h-4 w-4" />,
                           onSelect: () => {
                             window.open(getAdminDomainOrigin(), '_blank', 'noopener,noreferrer');
