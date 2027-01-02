@@ -1561,3 +1561,19 @@
   - `"Chào bạn nhé, mình chuẩn bị hỏi"` → `rounds: 1` (`judge`), chào lại tự nhiên, không bịa tranh biện.
   - `"Hợp đồng dịch vụ phạt chậm tiến độ 0,5%/ngày không giới hạn mức tối đa có hợp pháp không?"` → `rounds: 3` (`proponent`, `opponent`, `judge`), tranh luận sắc bén và lưu `conversation_id`.
 - Đã push lên `origin/main`.
+
+
+---
+
+## Phiên 86 — 2027-01-02 15:29 (Kéo giãn khung Danh sách văn bản lấp đầy khoảng trắng bên dưới ở Admin Dashboard)
+
+### 1. Mục tiêu phiên
+- Loại bỏ khoảng trắng trống phía dưới phần phân trang trong thẻ **Danh sách văn bản** ở tab Kho Luật (`AdminDashboardPage`) để lấp đầy toàn bộ chiều cao cột.
+
+### 2. Chi tiết thay đổi theo từng file
+- **Frontend:**
+  - Sửa [`AdminDashboardPage.tsx`](file:///d:/LAW_WEB/frontend/src/pages/AdminDashboardPage.tsx): Đặt `flex flex-col h-full` cho Card, `flex-1 flex flex-col gap-3 min-h-0` cho `CardContent` và `flex-1 min-h-[520px] max-h-[820px] overflow-y-auto` cho danh sách văn bản để phân trang neo sát đáy Card.
+
+### 3. Kết quả kiểm thử / Lệnh đã chạy
+- `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 19.18s`).
+- Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
