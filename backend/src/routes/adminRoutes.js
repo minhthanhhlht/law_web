@@ -8,6 +8,7 @@ import {
   createUserByAdmin,
   listAiSettings,
   listUsers,
+  resetUserPasswordByAdmin,
   updateAiSetting,
   updateUserByAdmin,
 } from '../services/adminService.js';
@@ -46,6 +47,10 @@ const userCreateSchema = z.object({
 const userPatchSchema = z.object({
   role: z.enum(['super', 'admin', 'user']).optional(),
   is_active: z.boolean().optional(),
+});
+
+const userResetPasswordSchema = z.object({
+  new_password: z.string().min(6).max(100),
 });
 
 const lawUploadSchema = z.object({
@@ -152,6 +157,22 @@ router.patch('/users/:id', async (req, res, next) => {
     }
     const updated = await updateUserByAdmin(req.params.id, parsed.data, req.user);
     res.json({ user: updated });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/users/:id/reset-password', async (req, res, next) => {
+  try {
+    const parsed = userResetPasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({
+        error: 'Mật khẩu mới phải từ 6 đến 100 ký tự',
+        details: parsed.error.flatten(),
+      });
+    }
+    const result = await resetUserPasswordByAdmin(req.params.id, parsed.data.new_password, req.user);
+    res.json(result);
   } catch (err) {
     next(err);
   }

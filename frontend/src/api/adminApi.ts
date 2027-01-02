@@ -110,6 +110,16 @@ export function updateAdminUserApi(
   });
 }
 
+export function resetAdminUserPasswordApi(
+  id: string,
+  newPassword: string
+): Promise<{ ok: boolean; id: string }> {
+  return apiRequest<{ ok: boolean; id: string }>(`/api/admin/users/${id}/reset-password`, {
+    method: 'POST',
+    body: JSON.stringify({ new_password: newPassword }),
+  });
+}
+
 export function getAdminLawsApi(): Promise<{ items: LawDocumentItem[] }> {
   return apiRequest<{ items: LawDocumentItem[] }>('/api/admin/laws');
 }

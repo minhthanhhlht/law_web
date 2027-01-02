@@ -168,3 +168,30 @@ export async function updateUserByAdmin(targetUserId, { role, is_active }, actor
     balance_xu: Number(res.rows[0].balance_xu || 0),
   };
 }
+
+export async function resetUserPasswordByAdmin(targetUserId, newPassword, actorUser) {
+  const targetRes = await query('SELECT id, role, email FROM users WHERE id = $1', [targetUserId]);
+  if (targetRes.rowCount === 0) {
+    const err = new Error('User not found');
+    err.status = 404;
+    throw err;
+  }
+
+  const targetRole = targetRes.rows[0].role;
+  if (actorUser.role !== 'super' && targetRole === 'super') {
+    const err = new Error('Không có quyền đặt lại mật khẩu tài khoản Super Admin');
+    err.status = 403;
+    throw err;
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 10);
+  await query(
+    `UPDATE users
+     SET password_hash = $1,
+         updated_at = NOW()
+     WHERE id = $2`,
+    [passwordHash, targetUserId]
+  );
+
+  return { ok: true, id: targetUserId };
+}

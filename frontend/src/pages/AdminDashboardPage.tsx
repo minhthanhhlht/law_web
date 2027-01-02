@@ -37,6 +37,7 @@ import {
   getAdminLawsApi,
   getAdminUsersApi,
   getAiSettingsApi,
+  resetAdminUserPasswordApi,
   syncAdminLawsApi,
   testAiSettingApi,
   updateAdminUserApi,
@@ -75,6 +76,9 @@ export function AdminDashboardPage() {
   const [users, setUsers] = useState<AuthUser[]>([]);
   const [createUserOpen, setCreateUserOpen] = useState(false);
   const [viewProfileUser, setViewProfileUser] = useState<AuthUser | null>(null);
+  const [resetPasswordUser, setResetPasswordUser] = useState<AuthUser | null>(null);
+  const [resetPasswordValue, setResetPasswordValue] = useState('');
+  const [resettingPassword, setResettingPassword] = useState(false);
   const [newUserName, setNewUserName] = useState('');
   const [newUserEmail, setNewUserEmail] = useState('');
   const [newUserPassword, setNewUserPassword] = useState('');
@@ -273,6 +277,22 @@ export function AdminDashboardPage() {
       toast.success('Đã cập nhật trạng thái', `${u.email}: ${res.user.is_active ? 'Hoạt động' : 'Đã khóa'}`);
     } catch (err) {
       toast.error('Lỗi cập nhật', err instanceof Error ? err.message : 'Thất bại');
+    }
+  }
+
+  async function handleResetUserPassword(e: FormEvent) {
+    e.preventDefault();
+    if (!resetPasswordUser) return;
+    setResettingPassword(true);
+    try {
+      await resetAdminUserPasswordApi(resetPasswordUser.id, resetPasswordValue);
+      toast.success('Đã đặt lại mật khẩu', `Tài khoản ${resetPasswordUser.email} đã được cập nhật mật khẩu mới.`);
+      setResetPasswordUser(null);
+      setResetPasswordValue('');
+    } catch (err) {
+      toast.error('Lỗi đặt lại mật khẩu', err instanceof Error ? err.message : 'Thất bại');
+    } finally {
+      setResettingPassword(false);
     }
   }
 
@@ -924,6 +944,17 @@ export function AdminDashboardPage() {
                                 </div>
                                 <Button
                                   size="sm"
+                                  variant="soft"
+                                  disabled={!canEdit}
+                                  onClick={() => {
+                                    setResetPasswordUser(u);
+                                    setResetPasswordValue('');
+                                  }}
+                                >
+                                  Đặt lại MK
+                                </Button>
+                                <Button
+                                  size="sm"
                                   variant={u.is_active ? 'danger' : 'soft'}
                                   disabled={!canEdit}
                                   onClick={() => handleToggleUserActive(u)}
@@ -1082,6 +1113,48 @@ export function AdminDashboardPage() {
             </div>
           </div>
         )}
+      </Dialog>
+
+      <Dialog
+        open={Boolean(resetPasswordUser)}
+        onClose={() => {
+          setResetPasswordUser(null);
+          setResetPasswordValue('');
+        }}
+        title="Đặt lại mật khẩu tài khoản"
+        description={
+          resetPasswordUser ? `${resetPasswordUser.name} (${resetPasswordUser.email})` : ''
+        }
+        size="sm"
+      >
+        <form onSubmit={handleResetUserPassword} className="space-y-3">
+          <Field label="Mật khẩu mới" required>
+            <Input
+              type="password"
+              placeholder="Tối thiểu 6 ký tự"
+              value={resetPasswordValue}
+              onChange={(e) => setResetPasswordValue(e.target.value)}
+              required
+              minLength={6}
+              maxLength={100}
+            />
+          </Field>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setResetPasswordUser(null);
+                setResetPasswordValue('');
+              }}
+            >
+              Hủy
+            </Button>
+            <Button type="submit" loading={resettingPassword}>
+              Xác nhận đặt lại
+            </Button>
+          </div>
+        </form>
       </Dialog>
     </div>
   );

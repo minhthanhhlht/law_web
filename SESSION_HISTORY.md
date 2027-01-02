@@ -1591,3 +1591,19 @@
   - `npm run build` (`tsc --noEmit && vite build`): Thành công (`✓ built in 14.33s`).
   - Khởi động lại server tại `http://localhost:4000` và kiểm tra `/api/health`.
 - **Tồn đọng / Bước tiếp theo:** Không có.
+
+
+---
+
+## Phiên 88 — 2027-01-02 15:49
+- **Mục tiêu / Phạm vi:** Thêm tính năng cho phép Admin/Super đặt lại mật khẩu (reset password) cho tài khoản người dùng trong mục Quản lý tài khoản.
+- **Chi tiết thay đổi:**
+  - `backend/src/services/adminService.js`: Thêm hàm `resetUserPasswordByAdmin(targetUserId, newPassword, actorUser)` kiểm tra tồn tại user, chặn Admin thường đặt lại mật khẩu tài khoản `super`, băm mật khẩu mới bằng `bcryptjs` và cập nhật `password_hash`.
+  - `backend/src/routes/adminRoutes.js`: Thêm `userResetPasswordSchema` (zod, `new_password` 6-100 ký tự) và route `POST /api/admin/users/:id/reset-password`.
+  - `frontend/src/api/adminApi.ts`: Thêm `resetAdminUserPasswordApi(id, newPassword)`.
+  - `frontend/src/pages/AdminDashboardPage.tsx`: Thêm nút `Đặt lại MK` ở cột Thao tác trong bảng tài khoản và hộp thoại `Dialog` nhập mật khẩu mới để xác nhận đặt lại.
+- **Kết quả kiểm thử:**
+  - `node --check` (`adminService.js`, `adminRoutes.js`): Hợp lệ.
+  - `npm run build` (`tsc --noEmit && vite build`): Thành công (`✓ built in 16.28s`).
+  - Khởi động lại server tại `http://localhost:4000` và kiểm tra `/api/health`.
+- **Tồn đọng / Bước tiếp theo:** Không có.
