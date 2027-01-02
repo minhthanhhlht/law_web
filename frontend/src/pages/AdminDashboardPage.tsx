@@ -19,6 +19,13 @@ import {
   StatCard,
   StatusPill,
   Switch,
+  Table,
+  TableBody,
+  TableEmpty,
+  TableHead,
+  TableRow,
+  TableTd,
+  TableTh,
   Tabs,
   Textarea,
   usePagination,
@@ -825,93 +832,114 @@ export function AdminDashboardPage() {
               <Button onClick={() => setCreateUserOpen(true)}>+ Thêm tài khoản</Button>
             </div>
           </CardHeader>
-          <CardContent className="space-y-2">
-            {users.map((u) => {
-              const isSelf = u.id === currentUser?.id;
-              const isProtectedSuper = u.role === 'super' && currentUser?.role !== 'super';
-              const canEdit = !isSelf && !isProtectedSuper;
-              const roleOptions =
-                currentUser?.role === 'super'
-                  ? [
-                      { value: 'super', label: 'SUPER' },
-                      { value: 'admin', label: 'ADMIN' },
-                      { value: 'user', label: 'USER' },
-                    ]
-                  : [
-                      { value: 'admin', label: 'ADMIN' },
-                      { value: 'user', label: 'USER' },
-                    ];
+          <CardContent>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableTh>Tài khoản</TableTh>
+                  <TableTh>Vai trò</TableTh>
+                  <TableTh>Trạng thái</TableTh>
+                  <TableTh className="text-right">Thao tác</TableTh>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {users.length === 0 ? (
+                  <TableEmpty colSpan={4} message="Chưa có tài khoản nào" />
+                ) : (
+                  users.map((u) => {
+                    const isSelf = u.id === currentUser?.id;
+                    const isProtectedSuper = u.role === 'super' && currentUser?.role !== 'super';
+                    const canEdit = !isSelf && !isProtectedSuper;
+                    const roleOptions =
+                      currentUser?.role === 'super'
+                        ? [
+                            { value: 'super', label: 'SUPER' },
+                            { value: 'admin', label: 'ADMIN' },
+                            { value: 'user', label: 'USER' },
+                          ]
+                        : [
+                            { value: 'admin', label: 'ADMIN' },
+                            { value: 'user', label: 'USER' },
+                          ];
 
-              return (
-                <div
-                  key={u.id}
-                  className="rounded-lg border p-3 flex flex-wrap items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3">
-                    {currentUser?.role === 'super' && (
-                      <Avatar src={u.avatar_url || undefined} name={u.name} size="sm" />
-                    )}
-                    <div>
-                      <div className="font-medium text-sm">
-                        {u.name} <span className="opacity-60">({u.email})</span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2 mt-1">
-                        <Badge
-                          tone={
-                            u.role === 'super' ? 'primary' : u.role === 'admin' ? 'info' : 'slate'
-                          }
-                        >
-                          {u.role.toUpperCase()}
-                        </Badge>
-                        <Badge tone={u.is_active ? 'success' : 'danger'}>
-                          {u.is_active ? 'Đang hoạt động' : 'Đã khóa'}
-                        </Badge>
-                        {currentUser?.role === 'super' && (u.company || u.phone) && (
-                          <span className="text-xs opacity-65">
-                            {[u.position, u.company, u.phone].filter(Boolean).join(' · ')}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {currentUser?.role === 'super' && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setViewProfileUser(u)}
-                      >
-                        Xem Profile
-                      </Button>
-                    )}
-                    {isSelf ? (
-                      <Badge tone="slate">Tài khoản hiện tại</Badge>
-                    ) : isProtectedSuper ? (
-                      <Badge tone="primary">Super được bảo vệ</Badge>
-                    ) : (
-                      <>
-                        <div className="w-32">
-                          <Select
-                            value={u.role}
-                            disabled={!canEdit}
-                            onChange={(val) => handleChangeUserRole(u, val as UserRole)}
-                            options={roleOptions}
-                          />
-                        </div>
-                        <Button
-                          size="sm"
-                          variant={u.is_active ? 'danger' : 'soft'}
-                          disabled={!canEdit}
-                          onClick={() => handleToggleUserActive(u)}
-                        >
-                          {u.is_active ? 'Khóa' : 'Mở khóa'}
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+                    return (
+                      <TableRow key={u.id}>
+                        <TableTd>
+                          <div className="flex items-center gap-3 min-w-[220px]">
+                            <Avatar src={u.avatar_url || undefined} name={u.name} size="sm" />
+                            <div className="min-w-0">
+                              <div className="font-medium text-sm truncate">{u.name}</div>
+                              <div className="text-xs opacity-65 truncate">{u.email}</div>
+                              {currentUser?.role === 'super' &&
+                                (u.position || u.company || u.phone) && (
+                                  <div className="text-[11px] opacity-55 truncate mt-0.5">
+                                    {[u.position, u.company, u.phone].filter(Boolean).join(' · ')}
+                                  </div>
+                                )}
+                            </div>
+                          </div>
+                        </TableTd>
+                        <TableTd>
+                          <Badge
+                            tone={
+                              u.role === 'super'
+                                ? 'primary'
+                                : u.role === 'admin'
+                                ? 'info'
+                                : 'slate'
+                            }
+                          >
+                            {u.role.toUpperCase()}
+                          </Badge>
+                        </TableTd>
+                        <TableTd>
+                          <Badge tone={u.is_active ? 'success' : 'danger'}>
+                            {u.is_active ? 'Đang hoạt động' : 'Đã khóa'}
+                          </Badge>
+                        </TableTd>
+                        <TableTd>
+                          <div className="flex items-center justify-end gap-2">
+                            {currentUser?.role === 'super' && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setViewProfileUser(u)}
+                              >
+                                Xem Profile
+                              </Button>
+                            )}
+                            {isSelf ? (
+                              <Badge tone="slate">Tài khoản hiện tại</Badge>
+                            ) : isProtectedSuper ? (
+                              <Badge tone="primary">Super được bảo vệ</Badge>
+                            ) : (
+                              <>
+                                <div className="w-28">
+                                  <Select
+                                    value={u.role}
+                                    disabled={!canEdit}
+                                    onChange={(val) => handleChangeUserRole(u, val as UserRole)}
+                                    options={roleOptions}
+                                  />
+                                </div>
+                                <Button
+                                  size="sm"
+                                  variant={u.is_active ? 'danger' : 'soft'}
+                                  disabled={!canEdit}
+                                  onClick={() => handleToggleUserActive(u)}
+                                >
+                                  {u.is_active ? 'Khóa' : 'Mở khóa'}
+                                </Button>
+                              </>
+                            )}
+                          </div>
+                        </TableTd>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
           </CardContent>
         </Card>
       )}

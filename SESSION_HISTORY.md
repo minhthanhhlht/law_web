@@ -1577,3 +1577,17 @@
 ### 3. Kết quả kiểm thử / Lệnh đã chạy
 - `npm run build` (`tsc --noEmit && vite build`) → pass sạch lỗi (`✓ built in 19.18s`).
 - Khởi động lại server `npm start` tại `http://localhost:4000`, kiểm tra `/api/health` và push lên `origin/main`.
+
+
+---
+
+## Phiên 87 — 2027-01-02 15:32
+- **Mục tiêu / Phạm vi:** Chuyển danh sách quản lý tài khoản trong Admin Dashboard từ dạng thẻ có viền đen sang dạng bảng chuẩn `@mtdd/ui` (`Table`).
+- **Chi tiết thay đổi:**
+  - `frontend/src/pages/AdminDashboardPage.tsx`:
+    - Import thêm `Table`, `TableHead`, `TableBody`, `TableRow`, `TableTh`, `TableTd`, `TableEmpty` từ `@mtdd/ui`.
+    - Thay thế danh sách thẻ `rounded-lg border p-3` ở tab `users` bằng bảng `<Table>` gồm 4 cột (`Tài khoản`, `Vai trò`, `Trạng thái`, `Thao tác`), hiển thị Avatar, tên, email, thông tin phụ (với Super), badge vai trò/trạng thái và các nút thao tác (`Xem Profile`, `Select` đổi quyền, nút `Khóa`/`Mở khóa`), loại bỏ hoàn toàn viền đen.
+- **Kết quả kiểm thử:**
+  - `npm run build` (`tsc --noEmit && vite build`): Thành công (`✓ built in 14.33s`).
+  - Khởi động lại server tại `http://localhost:4000` và kiểm tra `/api/health`.
+- **Tồn đọng / Bước tiếp theo:** Không có.
